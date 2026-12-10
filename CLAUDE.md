@@ -40,12 +40,13 @@ These were agreed after the Phase 0 report. Where they differ from the phase des
 2. **Video upload:** keep the feature, behind a config flag that defaults to OFF. Therapists review the skeleton replay instead. (App change, done in Phase 7.)
 3. **Error:** the main analysis uses per-joint, per-video median-bias-corrected error. Raw error is a secondary result. "Bad frame" = corrected error > 10°, with 5° and 15° as sensitivity checks.
 4. **Foreshortening:** a frame where either ground-truth segment's 2D length is below 50% of its per-video median is marked "angle undefined". Exclude these from error stats and report how many there are. The detector may still use foreshortening features computed from MediaPipe only.
-5. **Other people:** before running MediaPipe, crop each video to the subject with one fixed per-video bounding box from the ground-truth joints (union over frames, padded 20%). Also report results excluding the 386 multi-person reps.
+5. **Other people:** before running MediaPipe, crop each video to the subject with one fixed per-video bounding box from the ground-truth joints (union over rep frames, padded 20%; frames outside reps are left out because the arms-out calibration poses widen the box and let bystanders in). Also report results excluding the 386 multi-person reps.
 6. **Data:** exclude the 15 reps with faulty ground truth. Keep subject 10. Keep subjects 1 and 2, and add lighting (dim vs normal) as an analysis factor.
 7. **Phase 7 tracking loss:** also log tracking-lost events per session, so the trust score isn't inflated.
 8. **Phase 4 detector:** train the deployable detector on data subsampled to 10 FPS, using only features the app has (no presence). Export it as a logistic regression in JSON with pure-Python inference. The gradient-boosted model is for the paper only, as a comparison.
 9. **Phase 7 charts:** simple progress charts only (ROM and trust ratio per session).
 10. **Camera 18:** check whether the c18 `.npy` coordinates are in the original (non-transposed) orientation and need rotating to match the transposed video. If the fit can't be fixed, use camera 17 only for the main results and report camera 18 separately.
+11. **Wrong person (rule frozen 2026-12-10):** a frame is "wrong person" if MediaPipe's hip midpoint is too far from the ground-truth hip midpoint. Distance is scaled by the diagonal of the ground-truth skeleton's bounding box (median over the video's rep frames). The global cutoff is the 99.9th percentile of that distance over all reps with nobody else in view, rounded up to two decimals; if push-ups score much higher than the other exercises (99.9th percentile at least 1.5 times theirs), each exercise and camera with at least 5,000 clean frames gets its own cutoff the same way, and smaller groups use the global one. `research/wrong_person.py` computes the cutoffs and saves them to `research/results/phase1/wrong_person.json`. Report every cutoff in a table with a 95% confidence interval from a bootstrap over whole reps, the distribution per exercise and camera, and the frames and reps affected per camera. Check at least 5 flagged frames by eye. In Phase 3 these frames are their own category, separate from ordinary tracking errors, and results are reported with and without them.
 
 ## Phases
 
@@ -72,6 +73,7 @@ Output: one tidy table, one row per (video, frame, joint), with error, the tripl
 - Spearman correlation between visibility and error, overall and per joint, exercise and camera.
 - AUROC of (1 - visibility) for detecting bad frames.
 - For cutoffs 0.3, 0.5, 0.7, 0.9: % frames kept, % bad frames caught, mean error of kept frames.
+- Report everything with and without "wrong person" frames (decision 11), and show them as their own category.
 - Risk-coverage curve: mean error vs fraction of frames kept, sorted by visibility.
 Save tables (CSV and markdown) and figures to `research/results/rq1/`.
 
