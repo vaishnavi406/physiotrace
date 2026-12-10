@@ -76,3 +76,7 @@ frontend/AGENTS.md
 # Workspace-local tool downloads and caches.
 .tools/
 frontend/public/mediapipe/
+
+# TrustPose research: datasets and extracted keypoints are never committed.
+research/data/
+research/cache/
