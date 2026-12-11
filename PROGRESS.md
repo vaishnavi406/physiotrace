@@ -5,12 +5,84 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | Phase | Status |
 |---|---|
 | 0. Explore | Done |
-| 1. Extract MediaPipe keypoints | Extraction running |
+| 1. Extract MediaPipe keypoints | Done |
 | 2 to 8 | Not started |
+
+## Setup (once)
+
+From `research/`, with Python 3.11 and [uv](https://docs.astral.sh/uv/):
+
+```
+uv venv --python 3.11 .venv
+uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+```
+
+Put REHAB24-6 from Zenodo (record 13305826) in `research/data/rehab24-6/`:
+`videos/Ex1..Ex6/*.mp4` from videos.zip, `2d_joints/Ex1..Ex6/*-30fps.npy`
+from 2d_joints.zip, plus `Segmentation.csv`, `Segmentation.txt` and
+`joints_names.txt`. 3d_joints.zip is not needed. The dataset is CC BY-NC 4.0.
+
+## Phase 1: extract MediaPipe keypoints
+
+Run from `research/`:
+
+```
+.venv/Scripts/python.exe -m pytest              # 23 tests
+.venv/Scripts/python.exe extract.py             # about 1.5 h with 8 workers
+.venv/Scripts/python.exe check_alignment.py     # writes results/phase1/alignment.md
+.venv/Scripts/python.exe wrong_person.py        # writes results/phase1/wrong_person.md and .json
+```
+
+- `extract.py` runs PoseLandmarker (full model, VIDEO mode, same settings as
+  the app) on all 128 videos: 64 recordings, two cameras. PM_121 is skipped
+  because all its reps have faulty ground truth. Each video is first cropped
+  to one fixed box around the ground-truth joints in its rep frames, padded
+  20%. Output: `cache/keypoints/<video>-<camera>.npz` with 33 landmarks per
+  frame (x, y in full-video pixels, z, visibility, presence; NaN when no pose).
+  It is resumable: stop it any time and run it again. Speed is logged to
+  `cache/extract.log`: about 8 FPS per process, about 62 FPS with 8 workers on
+  this laptop.
+- `check_alignment.py` checks orientation, timing and fit of the ground truth.
+- `wrong_person.py` sets the wrong-person cutoffs (decision 11) and saves five
+  random flagged frames to `cache/wrong_person/` (not committed: they show people).
+
+To check it worked: `cache/keypoints/` has 128 files, `cache/extract.log`
+ends with `failed=0`, and the two results files match the numbers below.
+
+### Findings
+
+- MediaPipe found a pose in 99.94% (c17) and 99.98% (c18) of all frames, and
+  in every rep frame.
+- **Camera 18 needs no fix (decision 10).** Its joints already match the
+  transposed video: "as given" is the closest of 16 flips, turns and side
+  swaps in all 64 videos, for both cameras. Camera 18 stays in the main results.
+- **Timing:** the joints match the video with no shift. Camera 17: all 64
+  videos within 1 frame. Camera 18: 58 within 1 frame; the 6 others are mostly
+  side views, where movement is toward the camera and timing is hard to
+  measure, and their camera 17 copies match. 84 joint files have one frame
+  more than the video; the extra last frame is dropped.
+- **Wrong person:** the global cutoff is 0.10 body sizes (95% CI 0.10 to
+  0.11). Push-ups scored 1.46 times the other exercises, just under the 1.5
+  limit, so every group uses the global cutoff. 159 frames in 11 reps are
+  flagged, all on camera 18 and all in reps with nobody else in view; none in
+  the 386 multi-person reps. All five example frames show the right person
+  with a hip error (side-view leg abduction, front-view push-ups). So after
+  cropping no real wrong-person frame was found, and the flagged frames are
+  ordinary tracking errors. As decided, Phase 3 still keeps them as their own
+  category and reports results with and without them.
 
 ## Limitations
 
 For the paper. Add to this list as they come up.
+
+### Data and ground truth
+
+- The crop box comes from the ground-truth joints, which a real app would not
+  have. It removes bystanders the app would see.
+- The wrong-person rule found no real wrong-person frames after cropping; the
+  159 frames it flags are hip tracking errors. Its 99.9th percentile cutoff
+  flags about 0.1% of good frames by design.
+- Timing could not be confirmed in 6 camera 18 side-view videos (see Phase 1).
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 

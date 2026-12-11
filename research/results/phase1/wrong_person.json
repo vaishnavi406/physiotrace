@@ -1,0 +1,143 @@
+{
+  "percentile": 99.9,
+  "global": 0.1,
+  "global_interval": [
+    0.1,
+    0.11
+  ],
+  "push_up_ratio": 1.4561795781353943,
+  "groups": {
+    "c17 Ex1": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 127,
+      "clean_frames": 18447,
+      "own_percentile": 0.08014460725954209
+    },
+    "c17 Ex2": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 139,
+      "clean_frames": 20075,
+      "own_percentile": 0.07397601901340313
+    },
+    "c17 Ex3": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 56,
+      "clean_frames": 6012,
+      "own_percentile": 0.06801486692221609
+    },
+    "c17 Ex4": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 116,
+      "clean_frames": 10633,
+      "own_percentile": 0.08619390108114984
+    },
+    "c17 Ex5": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 117,
+      "clean_frames": 11496,
+      "own_percentile": 0.06916660217142467
+    },
+    "c17 Ex6": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 127,
+      "clean_frames": 12538,
+      "own_percentile": 0.0904663604849568
+    },
+    "c18 Ex1": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 174,
+      "clean_frames": 26782,
+      "own_percentile": 0.07087813077421738
+    },
+    "c18 Ex2": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 207,
+      "clean_frames": 33510,
+      "own_percentile": 0.06508085869570568
+    },
+    "c18 Ex3": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 91,
+      "clean_frames": 10286,
+      "own_percentile": 0.11897138611977935
+    },
+    "c18 Ex4": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 197,
+      "clean_frames": 17215,
+      "own_percentile": 0.09118368945602248
+    },
+    "c18 Ex5": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 174,
+      "clean_frames": 17606,
+      "own_percentile": 0.06304717574450554
+    },
+    "c18 Ex6": {
+      "cutoff": 0.1,
+      "interval": [
+        0.1,
+        0.11
+      ],
+      "source": "global",
+      "clean_reps": 172,
+      "clean_frames": 17313,
+      "own_percentile": 0.06845951301451852
+    }
+  }
+}
