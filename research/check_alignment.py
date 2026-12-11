@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 
 import numpy as np
 
-from dataset import ROOT, list_recordings, read_reps, rep_frames
+from dataset import ROOT, facing, list_recordings, read_reps, rep_frames
 
 OUT_PATH = ROOT / "results" / "phase1" / "alignment.md"
 
@@ -27,8 +27,6 @@ PAIRS = LEFT + RIGHT
 SWAPPED = list(range(6, 12)) + list(range(6))
 SHOULDERS, HIPS = [0, 6], [3, 9]
 MAX_SHIFT = 10
-# cam17 facing -> cam18 facing, from Segmentation.txt.
-CAM18_FACING = {"front": "profile", "half-profile": "half-profile", "profile": "front"}
 
 
 def orientations(joints, width, height):
@@ -107,10 +105,7 @@ def main():
         distance = error(predicted, truth, scale)
         for rep in reps[recording.video_id]:
             part = slice(int(rep["first_frame"]), int(rep["last_frame"]) + 1)
-            facing = rep["cam17_orientation"]
-            if camera == "c18":
-                facing = CAM18_FACING[facing]
-            by_facing[camera, facing].append(distance[part])
+            by_facing[camera, facing(rep["cam17_orientation"], camera)].append(distance[part])
 
     lines = ["# Phase 1: do the joints line up with the videos?", ""]
     lines += ["Made by `check_alignment.py`. Distances are shares of torso length.", ""]
@@ -139,10 +134,10 @@ def main():
 
     lines += ["", "## Fit by facing", "", "| Camera | Person faces | Reps | Median distance | 90th percentile |"]
     lines += ["|---|---|---|---|---|"]
-    for (camera, facing), parts in sorted(by_facing.items()):
+    for (camera, view), parts in sorted(by_facing.items()):
         values = np.concatenate(parts)
         lines.append(
-            f"| {camera} | {facing} | {len(parts)} | {np.nanmedian(values):.3f} "
+            f"| {camera} | {view} | {len(parts)} | {np.nanmedian(values):.3f} "
             f"| {np.nanpercentile(values, 90):.3f} |"
         )
 

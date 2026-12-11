@@ -12,7 +12,14 @@ DATA_DIR = ROOT / "data" / "rehab24-6"
 CACHE_DIR = ROOT / "cache"
 KEYPOINT_DIR = CACHE_DIR / "keypoints"
 FPS = 30
+# cam17 facing -> cam18 facing, from Segmentation.txt: the cameras are at right angles.
+CAM18_FACING = {"front": "profile", "half-profile": "half-profile", "profile": "front"}
 
+
+
+def facing(cam17_orientation, camera):
+    """How the person faces this camera: front, half-profile or profile."""
+    return CAM18_FACING[cam17_orientation] if camera == "c18" else cam17_orientation
 
 
 @lru_cache

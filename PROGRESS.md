@@ -6,7 +6,8 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 |---|---|
 | 0. Explore | Done |
 | 1. Extract MediaPipe keypoints | Done |
-| 2 to 8 | Not started |
+| 2. Angles and per-frame error | Done |
+| 3 to 8 | Not started |
 
 ## Setup (once)
 
@@ -71,6 +72,41 @@ ends with `failed=0`, and the two results files match the numbers below.
   ordinary tracking errors. As decided, Phase 3 still keeps them as their own
   category and reports results with and without them.
 
+## Phase 2: angles and per-frame error
+
+Run from `research/` after Phase 1:
+
+```
+.venv/Scripts/python.exe -m pytest              # 33 tests
+.venv/Scripts/python.exe build_table.py         # about 15 s
+.venv/Scripts/python.exe plot_angles.py
+```
+
+- `mapping.py` and `MAPPING.md`: which MediaPipe landmark matches which
+  REHAB24-6 joint, and the four angle triplets on each side.
+- `angles.py`: 2D angle, segment lengths, the "angle undefined" rule
+  (decision 4) and the median bias (decision 3).
+- `build_table.py` writes `cache/phase2/frames.parquet` (not committed), one
+  row per video, camera, rep frame and joint: 2,028,880 rows. It also writes
+  `results/phase2/bias.md` and `results/phase2/undefined.md`.
+- `plot_angles.py` draws MediaPipe against the ground truth for three random
+  videos (fixed seed) to `results/phase2/angles_*.png`.
+
+To check it worked: the table has 2,028,880 rows, and the two results files and
+three plots match the committed ones.
+
+### Findings
+
+- 3.1% of rows have an undefined angle (63,372) and are left out; MediaPipe
+  found a pose in every rep frame.
+- Removing the per-video bias cuts frames over 10° from 21.2% to 11.6% on
+  camera 17 and from 25.1% to 14.1% on camera 18.
+- Video biases are mostly small (SD 2 to 8° across videos), but in some videos
+  MediaPipe is wrong the same way for the whole video. Then the "bias" is a
+  tracking failure: camera 18 right elbow in PM_013 has a bias of 122° with
+  visibility 0.02. 27 of 1,024 video-joint biases are more than 15° from their
+  joint and camera's typical bias. See the limitation below.
+
 ## Limitations
 
 For the paper. Add to this list as they come up.
@@ -83,6 +119,11 @@ For the paper. Add to this list as they come up.
   159 frames it flags are hip tracking errors. Its 99.9th percentile cutoff
   flags about 0.1% of good frames by design.
 - Timing could not be confirmed in 6 camera 18 side-view videos (see Phase 1).
+
+- **Per-video bias can hide steady tracking failures.** If MediaPipe gets a
+  joint wrong the same way for a whole video (usually a hidden limb), the
+  median removes most of that error. 27 of 1,024 video-joint biases are over
+  15° from the typical bias for their joint and camera.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 
