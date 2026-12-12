@@ -133,3 +133,11 @@ The TrustPose study found the rule verdict unreliable (random forest on MediaPip
 ## 2026-12-13: TrustPose as its own minimal app
 
 The fork now ships as TrustPose: sign-in, three patient screens and two clinician screens. Everything the research showed to be unreliable (the correct/incorrect verdict) or that this project does not need (admin, review queue, clip upload, custom exercises, demo, assistant) was removed, including their tables, in one cleanup migration. Roles are chosen at sign-up with no approval; to limit misuse, a clinician can only link existing patient accounts by email, and the patient sees and can remove each link. A consent checkbox is required at sign-up and its time is stored. The PhysioTrace MIT licence is kept and credited in the README.
+
+## 2026-12-13: Shorter still lead-in before each rep
+
+The app now keeps at most 0.5 s of standing still before a rep (was 3 s, which only served the removed video replay). Long still lead-ins raised a rep's trusted-frame share and could hide Unclear reps. The shorter lead-in also brings app reps closer to the REHAB24-6 rep segmentation the detector was trained and tested on in `research/`, where a rep starts when the movement starts.
+
+## 2026-12-13: Next.js 16.4.4 to 16.4.6
+
+`npm audit` reported seven Next.js advisories for versions up to 16.4.4. Upgraded to 16.4.6, the newest patch release on the same 16.4 line; `npm audit` now reports no vulnerabilities.
