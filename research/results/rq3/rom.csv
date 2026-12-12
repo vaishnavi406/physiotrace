@@ -1,0 +1,4 @@
+signed_error,signed_error_low,signed_error_high,row,rep_joints,not_measurable,mean_error,mean_error_low,mean_error_high,over_10,over_10_low,over_10_high,mean_error_vs_all,mean_error_vs_all_low,mean_error_vs_all_high,over_10_vs_all,over_10_vs_all_low,over_10_vs_all_high
+4.2778,3.1436,5.4352,"MediaPipe, all frames",13687,0.0000,8.2339,7.0262,9.5404,0.2250,0.1857,0.2672,0.0000,0.0000,0.0000,0.0000,0.0000,0.0000
+3.0160,2.0649,4.0054,visibility >= 0.7,13687,0.1653,8.2095,7.1266,9.3669,0.2229,0.1871,0.2615,-0.0244,-0.1803,0.1116,-0.0020,-0.0068,0.0027
+-3.2696,-4.4368,-1.9904,"detector, equal data loss",13687,0.0780,10.2562,9.6123,11.0162,0.2369,0.2120,0.2643,2.0223,0.9539,2.9494,0.0119,-0.0073,0.0302

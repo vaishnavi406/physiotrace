@@ -518,6 +518,48 @@ the detector earns its place is in the angles themselves (Phase 4: fewer bad
 frames let through at equal data loss), and in marking reps Unclear, not in
 changing correct/incorrect decisions.
 
+### Secondary analysis (added after Phase 6): range-of-motion error per rep
+
+Added after the Phase 6 results, as a secondary analysis. Range of motion (ROM)
+is what a therapist's progress chart would show, so this asks whether
+filtering makes each rep's ROM closer to the mocap ROM. Run from `research/`
+after `analysis.feedback` (it reuses the per-fold detector refits):
+
+```
+.venv/Scripts/python.exe -m analysis.rom               # under a minute
+```
+
+- ROM = largest minus smallest angle of a joint in a rep (at least 3 kept
+  frames), per rep view and joint. Error = |MediaPipe ROM - mocap ROM| on the
+  same rep. A constant offset between the skeletons cancels out.
+- Rows: MediaPipe all frames; visibility >= 0.7; the detector at equal data
+  loss (each held-out subject's frames scored by its own fold's refit, frames
+  above that fold's cutoff removed). Compared on the 13,687 rep-joints every row
+  can measure (of 16,841). 95% intervals from draws of whole subjects; the
+  difference from all frames uses the same draws.
+- Writes `results/rq3/rom.md`, `rom.csv` and `rom_by_group.csv`.
+
+Findings:
+
+- **MediaPipe overstates ROM:** mean ROM error 8.2° (7.0° to 9.5°) on all
+  frames, 22.5% of rep-joints off by more than 10°, and on average +4.3° (3.1°
+  to 5.4°) too large: brief tracking spikes widen the max minus min.
+- **Visibility 0.7 changes almost nothing:** 8.2°, no clear difference
+  (-0.2° to +0.1°), with 22.3% off by more than 10°. It cannot measure 16.5% of
+  rep-joints (too few frames left).
+- **The detector overcorrects:** mean error 10.3° (9.6° to 11.0°), 2.0° worse
+  than all frames (+1.0° to +2.9°); ROM is now on average 3.3° too small
+  (-4.4° to -2.0°). Off by more than 10°: 23.7%, no clear difference.
+- **It depends on the exercise.** The detector clearly lowers ROM error where
+  MediaPipe overstates ROM most, e.g. arm abduction from camera 18 (12.1° to
+  4.9°) and leg abduction side-on (5.9° to 4.8°). It clearly raises it for
+  fast or large movements: arm VW (camera 18: 6.6° to 19.6°), push-ups (11.1°
+  to 16.8° and 8.8° to 13.3°) and squats side-on (9.6° to 13.5°), where
+  removing flagged frames cuts the ROM short.
+- So for progress charts, removing detector-flagged frames before taking max
+  minus min is not safe as it stands: it trades a too-large ROM for a too-small
+  one. A rep-level Unclear flag is the safer use of the detector.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -586,6 +628,9 @@ For the paper. Add to this list as they come up.
   60%), and its upper bound on mocap is only about 65%, which limits how much
   any frame filtering could show. A stronger scorer or richer labels might
   change the comparison.
+- **The ROM analysis was added after Phase 6** and is secondary. Its rows
+  were fixed before running it; the signed-error column was added after the
+  first run, to explain the direction of the detector's error.
 - **The paired comparison with "MediaPipe, all frames" was added after the
   first random forest run,** to compare rows on the same subject draws; the
   rows, settings and stop rule were fixed before it.
