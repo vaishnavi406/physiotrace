@@ -13,6 +13,10 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 6. RQ3, does filtering help? | Done (DTW negative result, random forest main result) |
 | 7 to 8 | Not started |
 
+**Research is frozen (2026-12-12).** The research analyses in `research/` are
+final: no further analyses. Remaining work is Phase 7 (app integration) and
+Phase 8 (paper write-up from the existing results).
+
 ## Setup (once)
 
 From `research/`, with Python 3.11 and [uv](https://docs.astral.sh/uv/):
@@ -560,6 +564,45 @@ Findings:
   minus min is not safe as it stands: it trades a too-large ROM for a too-small
   one. A rep-level Unclear flag is the safer use of the detector.
 
+### Secondary check (added after Phase 6): does the rep-level trust signal predict ROM error?
+
+Added after the Phase 6 results, as the last research check before the
+freeze. It tests the signal the app ships, a rep-joint's trusted-frame ratio,
+without removing any frames. Run from `research/` after `analysis.feedback`:
+
+```
+.venv/Scripts/python.exe -m analysis.trust_signal      # under a minute
+```
+
+- All frames kept. Bad rep-joint = ROM error > 10° against mocap (ROM as in
+  the section above), 16,841 rep-joints, 26.4% bad.
+- Trusted ratio = share of the rep-joint's frames with detector score below
+  0.267 (the app's rule), each subject scored by its own fold's refit (strict
+  leave one subject out; only 0.267 comes from all subjects). Compared with the
+  rep-joint's mean visibility. AUROC with 95% intervals from draws of whole
+  subjects, and the paired difference on the same draws.
+- Writes `results/rq3/trust_signal.md`, `trust_signal.csv` and
+  `trust_signal_quartiles.csv`.
+
+Findings:
+
+- **The trusted ratio predicts large ROM errors, and better than visibility.**
+  AUROC 0.776 (0.754 to 0.800) against 0.641 (0.615 to 0.672) for mean
+  visibility; difference +0.135 (+0.111 to +0.161).
+- **By exercise and camera** it is clearly better in 8 of the 12 groups (e.g.
+  arm VW head-on +0.237, push-ups side-on +0.214) and never clearly worse; no
+  clear difference for arm VW side-on, push-ups head-on, leg abduction side-on
+  and both lunge views. It is weakest for squats and lunges (AUROC 0.65 to
+  0.69).
+- **Quartiles:** rep-joints in the lowest trusted-ratio quartile (ratio 0 to
+  0.62) have a mean ROM error of 21.5° (17.3° to 25.7°), 56.2% of them over 10°;
+  those with every frame trusted (ratio 1.0, 57% of rep-joints, so this "top
+  quartile" is larger than a quarter) have 4.6° (4.1° to 5.2°), 9.7% over 10°.
+  For mean visibility the lowest and highest quartiles give 17.7° and 6.4°.
+- So the app's use of the detector, flagging a rep as Unclear from its
+  trusted-frame ratio while charting ROM from all frames, is supported. Removing
+  flagged frames is not (see the ROM section above).
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -628,6 +671,10 @@ For the paper. Add to this list as they come up.
   60%), and its upper bound on mocap is only about 65%, which limits how much
   any frame filtering could show. A stronger scorer or richer labels might
   change the comparison.
+- **The trust-signal check was added after Phase 6,** as the last analysis
+  before the freeze. Its trusted-ratio quartiles are by value, and the top one
+  holds the 57% of rep-joints with every frame trusted, so the two signals'
+  quartiles are not the same size.
 - **The ROM analysis was added after Phase 6** and is secondary. Its rows
   were fixed before running it; the signed-error column was added after the
   first run, to explain the direction of the detector's error.
