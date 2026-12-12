@@ -10,7 +10,7 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 3. RQ1, is visibility honest? | Done |
 | 4. RQ2, a better detector | Done |
 | 5. RQ4, lying down | Done (COCO proxy and REHAB24-6 push-ups) |
-| 6. RQ3, does filtering help? | In progress: DTW scorer done (negative result), random forest next |
+| 6. RQ3, does filtering help? | Done (DTW negative result, random forest main result) |
 | 7 to 8 | Not started |
 
 ## Setup (once)
@@ -448,6 +448,76 @@ To check it worked: those files match the committed ones.
   push-up reps), detector filtering 66.6%, detector-weighted DTW 77.0% (65.7%
   to 90.5%). The intervals all overlap, so there is no clear difference.
 
+### Part 2: random forest on per-rep angle summaries (main result)
+
+The scorer pre-specified in CLAUDE.md. Run from `research/` after
+`analysis.feedback` (it reuses the cached nested detector scores):
+
+```
+.venv/Scripts/python.exe -m pytest                     # 102 tests
+.venv/Scripts/python.exe -m analysis.rf_feedback       # about 6 minutes
+```
+
+- **Features:** for each of the 8 joint angles, min, max, range, mean, standard
+  deviation, mean absolute velocity and time to peak (56), plus camera, side
+  and view. A joint with fewer than 3 kept frames is left missing. Weighted
+  rows use weighted statistics (weighted 5th and 95th percentiles in place of
+  min and max).
+- **Model:** one random forest per exercise, fixed settings (300 trees, at
+  least 3 reps per leaf, square root of the features per split, balanced class
+  weights, seed 0), incorrect when its probability is above 0.5. Nothing is
+  tuned. Strict leave one subject out; each forest trains only on the
+  training reps its row would answer.
+- Same rows, frames, detector folds, Unclear rule, equal abstention (11%) and
+  subject bootstrap as part 1. Each row is also compared with "MediaPipe, all
+  frames" as a paired difference (shared subject draws).
+- **Stop rule, set before the run:** if the forest on mocap angles did not
+  clearly beat chance (lower end of its balanced-accuracy interval below
+  0.60), Phase 6 would stop and conclude that scoring, not pose error, is the
+  bottleneck.
+- Writes `results/rq3/rf_feedback.md`, `rf_feedback.csv` and
+  `rf_feedback_by_group.csv`.
+
+To check it worked: those files match the committed ones.
+
+### Findings, part 2 (random forest)
+
+- **Stop rule met, narrowly.** On mocap angles the forest reaches 64.5%
+  (60.8% to 68.8%) balanced accuracy, so the comparison is informative, but
+  the scorer is weak even with perfect angles.
+- **Pose error costs little.** MediaPipe on all frames reaches 61.5% (58.5% to
+  64.6%); mocap is 3.0 points better (-1.3 to +6.6), no clear difference.
+  False alarms (correct reps called incorrect) are 40.6% with MediaPipe against
+  35.7% with mocap; missed errors are about the same (36.4% against 35.3%).
+- **Visibility 0.7 filtering makes feedback worse:** 58.8%, 2.7 points below
+  using all frames (-4.7 to -0.3), while also giving no feedback on 10.2% of
+  reps. Removing frames before computing the summaries hurts more than the bad
+  frames do.
+- **The detector does not clearly help either:** filtering at equal data loss
+  62.4%, +0.9 points (-1.3 to +2.9); detector-weighted statistics 61.0%; it
+  leaves only 1.1% of reps Unclear. Visibility-weighted statistics 60.0%. No
+  clear difference from using all frames.
+- **At equal abstention (11%)** every row is within 2 points of all frames
+  (60.3% to 62.1%), no clear differences.
+- **By exercise:** best for leg abduction (0.77 and 0.78 on mocap), push-ups
+  (0.79 and 0.73) and arm VW head-on (0.68); lunges stay at chance even on
+  mocap (0.44 and 0.46). Intervals per exercise and camera are wide (9 or 10
+  subjects, 96 to 210 rep views).
+
+### Phase 6 answer to RQ3
+
+On REHAB24-6, bad MediaPipe frames are not what limits correct/incorrect
+feedback. With perfect (mocap) angles a pre-specified random forest is right
+only about 65% of the time, and MediaPipe angles lose about 3 points of that,
+with no clear difference. Filtering does not recover it: removing frames with
+visibility below 0.7 makes feedback slightly but clearly worse, and the
+detector, at the same data loss, is no better than using all frames. Template
+DTW against other subjects' correct reps does not work at all, even on mocap
+angles. So the feedback scorer, not pose error, is the bottleneck here. Where
+the detector earns its place is in the angles themselves (Phase 4: fewer bad
+frames let through at equal data loss), and in marking reps Unclear, not in
+changing correct/incorrect decisions.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -512,6 +582,13 @@ For the paper. Add to this list as they come up.
   reps are Unclear; everything else is refit per fold.
 - **The push-ups analysis is exploratory,** picked after seeing that DTW works
   only there.
+- **The random forest passed its stop rule narrowly** (lower bound 60.8% against
+  60%), and its upper bound on mocap is only about 65%, which limits how much
+  any frame filtering could show. A stronger scorer or richer labels might
+  change the comparison.
+- **The paired comparison with "MediaPipe, all frames" was added after the
+  first random forest run,** to compare rows on the same subject draws; the
+  rows, settings and stop rule were fixed before it.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 
