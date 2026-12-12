@@ -8,7 +8,8 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 1. Extract MediaPipe keypoints | Done |
 | 2. Angles and per-frame error | Done |
 | 3. RQ1, is visibility honest? | Done |
-| 4 to 8 | Not started |
+| 4. RQ2, a better detector | Done |
+| 5 to 8 | Not started |
 
 ## Setup (once)
 
@@ -160,6 +161,64 @@ and the key table matches the numbers below.
   visibility of 0.973 and a median error of 3.3°, the same as good frames:
   more evidence that they are not real wrong-person frames.
 
+## Phase 4: RQ2, a better detector
+
+Run from `research/` after Phase 3 (PyTorch needs its own index:
+`uv pip install --python .venv/Scripts/python.exe torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu`):
+
+```
+.venv/Scripts/python.exe -m pytest                 # 62 tests
+.venv/Scripts/python.exe features.py               # about 6 minutes
+.venv/Scripts/python.exe -m analysis.detector      # about 1.5 hours
+.venv/Scripts/python.exe -m analysis.temporal      # about 30 minutes
+.venv/Scripts/python.exe -m analysis.rq2_report    # about 8 minutes
+.venv/Scripts/python.exe export_detector.py
+```
+
+- `features.py`: per-frame, per-joint features from MediaPipe only, inside
+  each rep (decision 12): visibility, bone-length change, foreshortening,
+  left/right asymmetry, jitter, angle speed and acceleration with their
+  outlier scores, distance to the image border, the joint, and optional 0.5 s
+  window features. Writes `cache/phase4/features_10fps.parquet` (655,158 rows)
+  and `features_30fps.parquet` (1,965,508 rows, with presence).
+- `analysis/detector.py`: visibility alone, logistic regression, random
+  forest, LightGBM and an MLP, each with and without window features, same
+  leave-one-subject-out folds; then the best model at 30 FPS with presence,
+  scored on the same frames.
+- `analysis/temporal.py`: one GRU layer over 15 frames at 10 FPS, trained on
+  all windows (CPU was fast enough, so no sample), early stopping on one
+  training subject, at most 20 epochs (4 to 7 were used).
+- `analysis/rq2_report.py`: `results/rq2/rq2.md`, `all_results.csv`, and the
+  head-to-head at equal data loss (`equal_loss.csv`).
+- `export_detector.py` and `detector_runtime.py`: the deployable logistic
+  regression in `models/detector.json`, scored in plain Python (tested to match
+  scikit-learn). Window features did not clearly help it, so it uses the 18
+  per-frame features. Its threshold (0.267) flags 20% of training frames.
+
+To check it worked: `results/rq2/rq2.md` and `models/detector.json` match the
+committed ones.
+
+### Findings (10 FPS, no presence, leave one subject out)
+
+- **Every detector beats visibility alone on all three measures.** AUROC:
+  visibility 0.655 (0.628 to 0.686); logistic regression 0.789 (0.767 to
+  0.818); random forest with windows 0.819 (0.795 to 0.846), the highest.
+- **The models are not clearly different from each other.** Every model's
+  intervals overlap the deployable logistic regression's, so there is no
+  clear difference between them.
+- **At equal data loss** (each discards 20.0% of frames, like the visibility
+  0.7 cutoff), visibility lets 64.3% of bad frames through; the deployable
+  logistic regression 49.0% (44.9% to 52.3%); the best, random forest with
+  windows, 44.7% (39.8% to 48.4%).
+- Window features add little (logistic regression 0.789 to 0.793).
+- **The app's limits cost little:** the random forest at 30 FPS with presence
+  reaches 0.822, against 0.819 at 10 FPS without it.
+- Logistic regression is the fastest to train (15 s for 10 folds) and to run
+  (0.8 µs per frame-joint); the GRU is the slowest (1,537 s, 8.8 µs).
+- Most useful signals: angle acceleration, foreshortening and visibility. The
+  joint itself also matters, because some joints (elbows) are bad far more
+  often than others (hips).
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -188,6 +247,13 @@ For the paper. Add to this list as they come up.
   them but can also hide a tracking failure that lasts a whole video (27 of
   1,024 video-joint biases are over 15° from the typical one); it is reported
   as a sensitivity analysis.
+
+- **The detector partly learns which joints are often bad.** The joint is a
+  feature, and elbows are bad far more often than hips, so part of the
+  detector's lead over visibility comes from knowing the joint. It is still a
+  fair comparison, because the app knows which joint it is measuring.
+- **Model intervals overlap.** With 10 subjects, the 95% intervals are wide;
+  comparing overlapping intervals is cautious and can miss real differences.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 

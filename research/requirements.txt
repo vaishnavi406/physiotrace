@@ -10,3 +10,5 @@ pandas==3.1.2
 pyarrow==26.0.1
 scikit-learn==1.9.1
 scipy==1.17.1
+lightgbm==4.7.0
+torch==2.15.0+cpu  # CPU-only, research only (decision 13); install with --index-url https://download.pytorch.org/whl/cpu

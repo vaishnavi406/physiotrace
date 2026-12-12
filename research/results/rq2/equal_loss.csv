@@ -1,0 +1,11 @@
+method,discarded,let_through,let_through_low,let_through_high,vs_visibility
+visibility alone,0.2003,0.6433,0.6107,0.6706,baseline
+"logistic regression, per-frame",0.2003,0.4900,0.4487,0.5226,lets through fewer
+"random forest, per-frame",0.2003,0.4516,0.4043,0.4888,lets through fewer
+"gradient boosting, per-frame",0.2003,0.4592,0.4113,0.4972,lets through fewer
+"MLP, per-frame",0.2003,0.4820,0.4375,0.5168,lets through fewer
+"logistic regression, with windows",0.2003,0.4861,0.4451,0.5188,lets through fewer
+"random forest, with windows",0.2003,0.4466,0.3981,0.4839,lets through fewer
+"gradient boosting, with windows",0.2003,0.4534,0.4041,0.4910,lets through fewer
+"MLP, with windows",0.2003,0.4805,0.4318,0.5187,lets through fewer
+"GRU, 1.5 s window",0.2003,0.4584,0.4110,0.4960,lets through fewer

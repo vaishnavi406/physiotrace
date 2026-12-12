@@ -1,0 +1,2 @@
+model,features,setup,train_seconds,microseconds_per_frame,auroc,aurc,recall,auroc_low,auroc_high,aurc_low,aurc_high,recall_low,recall_high,note
+"GRU, 1.5 s window","per-frame, 15-frame sequence","10 FPS, no presence",1537.0545,8.8020,0.8053,4.0503,0.5412,0.7812,0.8339,3.6209,4.4773,0.5036,0.5885,trained on all windows

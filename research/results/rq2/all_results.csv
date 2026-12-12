@@ -1,0 +1,12 @@
+model,features,setup,train_seconds,microseconds_per_frame,auroc,aurc,recall,auroc_low,auroc_high,aurc_low,aurc_high,recall_low,recall_high
+visibility alone,visibility,"10 FPS, no presence",0.0000,0.0000,0.6554,5.3213,0.3562,0.6278,0.6863,4.7257,5.9527,0.3291,0.3888
+logistic regression,per-frame,"10 FPS, no presence",14.5876,0.7727,0.7892,4.1176,0.5095,0.7674,0.8176,3.7041,4.5310,0.4771,0.5509
+random forest,per-frame,"10 FPS, no presence",443.2861,7.0834,0.8155,3.9317,0.5478,0.7906,0.8444,3.5263,4.3601,0.5108,0.5952
+gradient boosting,per-frame,"10 FPS, no presence",107.8807,10.3923,0.8120,3.9721,0.5404,0.7873,0.8402,3.5693,4.3936,0.5023,0.5883
+MLP,per-frame,"10 FPS, no presence",777.3064,1.0736,0.7986,4.0454,0.5175,0.7763,0.8244,3.6755,4.4412,0.4828,0.5621
+logistic regression,with windows,"10 FPS, no presence",14.7526,0.7451,0.7935,4.0820,0.5135,0.7719,0.8218,3.6754,4.4975,0.4809,0.5544
+random forest,with windows,"10 FPS, no presence",352.7091,4.3930,0.8186,3.9226,0.5528,0.7946,0.8455,3.5282,4.3412,0.5156,0.6013
+gradient boosting,with windows,"10 FPS, no presence",98.1270,7.8900,0.8147,3.9589,0.5461,0.7914,0.8413,3.5641,4.3719,0.5086,0.5954
+MLP,with windows,"10 FPS, no presence",852.2583,1.2567,0.7966,4.0902,0.5189,0.7759,0.8223,3.6977,4.4732,0.4809,0.5677
+"GRU, 1.5 s window","per-frame, 15-frame sequence","10 FPS, no presence",1537.0545,8.8020,0.8053,4.0503,0.5412,0.7812,0.8339,3.6209,4.4773,0.5036,0.5885
+random forest,with windows,"30 FPS, with presence",1343.1780,3.4938,0.8224,3.8987,0.5558,0.7992,0.8484,3.5148,4.3172,0.5182,0.6043
