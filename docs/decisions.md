@@ -176,11 +176,30 @@ In 2D one knee of a correct squat can show almost no range (hidden or foreshorte
 
 Both app rules from the investigation above are applied. The detector and its thresholds are unchanged.
 
-**1. Headline ROM and trust.** A rep's ROM and its Trusted/Unclear flag now come from the knee (squat) or shoulder (shoulder abduction) whose range was larger (`repTrust` in `frontend/src/features/physio/trust.ts`). The summary and the clinician's session detail also show both sides in one line, for example "L 9° · R 35°", each with its own trust flag (icon and screen-reader label). The API now returns each rep's stored `joint_trust` for this.
+**1. Headline ROM and trust** (revised the same day, see the next entry). A rep's ROM and its Trusted/Unclear flag now come from the knee (squat) or shoulder (shoulder abduction) whose range was larger (`repTrust` in `frontend/src/features/physio/trust.ts`). The summary and the clinician's session detail also show both sides in one line, for example "L 9° · R 35°", each with its own trust flag (icon and screen-reader label). The API now returns each rep's stored `joint_trust` for this.
 
 Trade-off: a limb that is lost or poorly lit can show a large false range. It then becomes the headline and the rep is Unclear, so it stays out of the progress chart. In the end-to-end check with the dim-light REHAB24-6 clip, 5 of 6 reps were Unclear under this rule (1 of 7 under the old rule, which picked the side with the higher trusted-frame share). This errs on the side of hiding doubtful reps rather than showing fake progress.
 
 **2. Minimum ROM to count a rep.** A movement counts as a rep only if it reaches the minimum range; otherwise it is neither counted nor saved, and the patient sees "Last movement reached N°, below the M° needed to count as a rep." Defaults: squat 25° on the knee that moved most; shoulder abduction 40° on the mean of both shoulders (`frontend/src/features/physio/rep-rules.ts`). The clinician sets it per prescription in the assign/edit form ("Minimum range (°)", prefilled with the default; an empty box means the default). Stored as `exercise_prescriptions.min_rom` (migration `20261213040000_min_rom.sql`).
 
 Why the clinician can change it: the defaults come from REHAB24-6, whose subjects are healthy. Real patients early in recovery may have a much smaller range, and the default must not stop their real reps from counting, so the clinician must be able to lower it.
+
+## 2026-12-13: Headline side is the Trusted side that moved most (applied)
+
+Rule 1 above is revised. The headline side is the side that moved most **among the Trusted sides**. If no side is Trusted, the rep is Unclear and the headline uses the side that moved most, flagged. One function (`headlineSide` in `frontend/src/features/physio/trust.ts`) makes the choice, and the minimum-range check uses it too (`countingRom` in `rep-rules.ts`), so an untrusted lost limb cannot make a rep count while a Trusted side exists:
+- squat: the headline knee's range;
+- shoulder abduction: the mean of the Trusted shoulders (both when both are Trusted, the one Trusted shoulder otherwise, both when neither is).
+
+The both-sides line ("L 9° · R 35°") is unchanged. The detector and its thresholds are unchanged.
+
+Why: with "side that moved most", a lost or poorly lit limb's false range became the headline and made otherwise well-measured reps Unclear. The shared test rep (`ml/fixtures/trust_rep.json`, lost left leg) is Trusted again, from the right knee.
+
+**Dim-light check.** One 150 s session with the test video (REHAB24-6 PM_029 and the lights-off PM_022 squat clip), default 25° minimum. The three rules were applied to the same 27 stored reps using each rep's saved per-side ROM and trust:
+
+| Reps | Count | Unclear: higher trusted share (original) | Unclear: side moved most (previous) | Unclear: Trusted side moved most (new) |
+|---|---|---|---|---|
+| Dim light | 14 | 2 | 9 | 2 |
+| Normal light | 13 | 0 | 0 | 0 |
+
+The one-sided REHAB24-6 rep (PM_029 rep 7) is reported from the Trusted right knee, about 35°, not from the almost straight left knee.
 

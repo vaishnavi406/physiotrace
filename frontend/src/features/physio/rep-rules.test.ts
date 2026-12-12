@@ -29,11 +29,22 @@ test("a squat counts on the knee that moved most", () => {
   assert.equal(countsAsRep("squat", knees(8, 20), 15), true);
 });
 
+test("an untrusted lost limb cannot make a squat count while a Trusted knee exists", () => {
+  assert.equal(countingRom("squat", knees(155, 20, false, true)), 20);
+  assert.equal(countsAsRep("squat", knees(155, 20, false, true)), false);
+  // With no Trusted knee the knee that moved most decides (the rep is then Unclear).
+  assert.equal(countingRom("squat", knees(155, 20, false, false)), 155);
+});
+
 test("shoulder abduction counts on the mean of both shoulders", () => {
   assert.equal(countingRom("shoulder_abduction", shoulders(5, 70)), 37.5);
   assert.equal(countsAsRep("shoulder_abduction", shoulders(5, 70)), false);
   assert.equal(countsAsRep("shoulder_abduction", shoulders(60, 70)), true);
   assert.equal(countsAsRep("shoulder_abduction", shoulders(5, 70), 30), true);
+  // Only Trusted shoulders enter the mean when one of them is lost.
+  const lostLeft = { left_shoulder: { rom: 150, trusted: false }, right_shoulder: { rom: 30, trusted: true } };
+  assert.equal(countingRom("shoulder_abduction", lostLeft), 30);
+  assert.equal(countsAsRep("shoulder_abduction", lostLeft), false);
 });
 
 test("both sides are listed with their own trust flag", () => {

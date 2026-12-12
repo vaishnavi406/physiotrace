@@ -2,7 +2,7 @@
 // as a rep, and the two sides shown next to the headline ROM. See
 // docs/decisions.md (2026-12-13, minimum ROM). The detector is not involved.
 import type { BuiltinExercise } from "./engine.ts";
-import type { JointName, JointTrust } from "./trust.ts";
+import { headlineSide, type JointName, type JointTrust } from "./trust.ts";
 
 // Defaults, below every correct REHAB24-6 rep (scripts/rep_rom_floor.py).
 // The clinician can lower them per prescription for patients early in recovery.
@@ -18,11 +18,18 @@ type Joints = Partial<Record<JointName, Pick<JointTrust, "rom" | "trusted">>>;
 export const minRomFor = (exercise: BuiltinExercise, prescribed?: number | null) =>
   typeof prescribed === "number" ? prescribed : DEFAULT_MIN_ROM[exercise];
 
-// Squat: the knee that moved most (one knee can look still in 2D even in a good
-// squat). Shoulder abduction: the mean of both shoulders, as the app measures it.
+// Uses the same side choice as the headline (headlineSide), so an untrusted lost
+// limb cannot make a rep count while a Trusted side exists.
+// Squat: the headline knee (the Trusted knee that moved most; one knee can look
+// still in 2D even in a good squat). Shoulder abduction: the mean of the Trusted
+// shoulders (both when both are Trusted), or of both when neither is.
 export function countingRom(exercise: BuiltinExercise, joints: Joints): number {
-  const [l, r] = SIDES[exercise].map((name) => joints[name]?.rom ?? 0);
-  return exercise === "squat" ? Math.max(l, r) : (l + r) / 2;
+  const sides = SIDES[exercise];
+  if (exercise === "squat") return joints[headlineSide(joints, sides)]?.rom ?? 0;
+  const trusted = sides.filter((name) => joints[name]?.trusted);
+  const used: JointName[] = trusted.length ? trusted : [...sides];
+  const roms = used.map((name) => joints[name]?.rom ?? 0);
+  return roms.reduce((sum, rom) => sum + rom, 0) / roms.length;
 }
 
 export const countsAsRep = (exercise: BuiltinExercise, joints: Joints, prescribed?: number | null) =>

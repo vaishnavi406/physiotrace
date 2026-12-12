@@ -6,6 +6,7 @@ import {
   badFrameProbability,
   DETECTOR,
   gradient,
+  headlineSide,
   JOINT_NAMES,
   median,
   percentile,
@@ -63,15 +64,27 @@ test("rep ROM and trust flags match Python", () => {
     assert.equal(trust.joints[joint].trusted_share, expected.trusted_share, joint);
     assert.equal(trust.joints[joint].trusted, expected.trusted_share >= TRUSTED_SHARE, joint);
   }
-  // The headline is the side that moved most, with that side's trust flag. Here
-  // the lost left leg shows a large false range with no trusted frames, so the
-  // rep is Unclear and stays out of the progress chart.
+  // The headline is the Trusted side that moved most. The lost left leg shows a
+  // larger false range (no trusted frames), so the Trusted right knee is used.
   assert.ok(trust.joints.left_knee.rom > trust.joints.right_knee.rom);
-  assert.equal(trust.rom, trust.joints.left_knee.rom);
-  assert.equal(trust.trusted_share, trust.joints.left_knee.trusted_share);
-  assert.equal(trust.trusted, false);
-  // Shoulder abduction: the right shoulder moved a little more; it is tracked.
+  assert.equal(trust.joints.left_knee.trusted, false);
+  assert.equal(trust.rom, trust.joints.right_knee.rom);
+  assert.equal(trust.trusted_share, trust.joints.right_knee.trusted_share);
+  assert.equal(trust.trusted, true);
+  // Shoulder abduction: both shoulders are Trusted; the right one moved a little more.
   const shoulder = repTrust(fixture.frames, SPECS.shoulder_abduction);
   assert.equal(shoulder.rom, shoulder.joints.right_shoulder.rom);
   assert.equal(shoulder.trusted, true);
 });
+
+test("headline side: the Trusted side that moved most, else the side that moved most", () => {
+  const sides = ["left_knee", "right_knee"] as const;
+  const j = (l: number, lt: boolean, r: number, rt: boolean) => ({
+    left_knee: { rom: l, trusted: lt },
+    right_knee: { rom: r, trusted: rt },
+  });
+  assert.equal(headlineSide(j(9, true, 35, true), sides), "right_knee"); // one-sided squat
+  assert.equal(headlineSide(j(155, false, 40, true), sides), "right_knee"); // lost limb loses
+  assert.equal(headlineSide(j(80, false, 60, false), sides), "left_knee"); // none Trusted: most movement
+});
+

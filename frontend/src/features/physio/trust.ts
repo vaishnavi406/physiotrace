@@ -200,6 +200,20 @@ export function toPixels(frames: PoseFrame[], aspect: number): Landmark[][] {
   );
 }
 
+// Which side a rep reports: the side that moved most among the Trusted sides, so
+// a one-sided rep is not shown as the still side's few degrees and a lost limb's
+// false range cannot take over while a Trusted side exists. With no Trusted side,
+// the side that moved most (its flag makes the rep Unclear). The minimum-range
+// rule uses the same choice (rep-rules.ts).
+export function headlineSide<N extends string>(
+  joints: Partial<Record<N, Pick<JointTrust, "rom" | "trusted">>>,
+  [left, right]: readonly [N, N],
+): N {
+  const pool = [left, right].filter((n) => joints[n]?.trusted);
+  const choices = pool.length ? pool : [left, right];
+  return choices.reduce((a, b) => ((joints[b]?.rom ?? 0) > (joints[a]?.rom ?? 0) ? b : a));
+}
+
 // Scores every sampled frame-joint, then sums them up per joint and for the rep.
 export function repTrust(frames: PoseFrame[], spec: MovementSpec): RepTrust {
   const sampled = sampleFrames(frames);
@@ -225,19 +239,10 @@ export function repTrust(frames: PoseFrame[], spec: MovementSpec): RepTrust {
     const custom = sampled.map((f) => customAngle(spec, f, aspect));
     return { rom: range(custom), trusted_share: share, trusted: share >= TRUSTED_SHARE, joints };
   }
-  // The headline is the side that moved most, with that side's own trust flag,
-  // so a one-sided rep is not reported as the still side's few degrees. A lost
-  // limb can show a large false range; it is then flagged Unclear, which keeps
-  // it out of the progress chart. Both sides stay in `joints`.
+  // Headline: the Trusted side that moved most (see headlineSide). Both sides stay in `joints`.
   const [left, right] = used as JointName[];
   const picked =
-    spec.combine === "left"
-      ? left
-      : spec.combine === "right"
-        ? right
-        : joints[right].rom > joints[left].rom
-          ? right
-          : left;
+    spec.combine === "left" ? left : spec.combine === "right" ? right : headlineSide(joints, [left, right]);
   return { ...joints[picked], joints };
 }
 

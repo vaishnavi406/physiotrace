@@ -738,6 +738,11 @@ cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
   (squat 25°, shoulder abduction 40°), editable per prescription as "Minimum
   range (°)" (`20261213040000_min_rom.sql`). Checked end to end with a 60°
   minimum: shallower squats were not counted and the patient saw why.
+- **Rule 1 revised:** the headline side is the Trusted side that moved most
+  (else the side that moved most, flagged Unclear), and the minimum-range check
+  uses the same choice. In a dim-light rerun, Unclear reps fell from 9 of 14 to
+  2 of 14 on the same stored reps. App changes are frozen from here unless a bug
+  turns up in the user's own webcam test.
 
 ## Exceptions to the original team's rules
 
