@@ -12,22 +12,12 @@ drop policy if exists prescription_create on public.exercise_prescriptions;
 drop policy if exists session_read on public.exercise_sessions;
 drop policy if exists session_create on public.exercise_sessions;
 drop policy if exists rep_read on public.exercise_reps;
+drop policy if exists review_read on public.rep_reviews;
 drop trigger if exists check_custom_prescription on public.exercise_prescriptions;
 drop trigger if exists on_auth_user_created on auth.users;
 drop trigger if exists sync_care_profile_name on auth.users;
 
--- 2. Removed tables. Custom-exercise plans and their reps go with them.
-drop table if exists public.dataset_examples, public.dataset_versions, public.rep_reviews,
-  public.notes, public.ai_usage, public.profiles;
-delete from public.exercise_reps where exercise not in ('squat', 'shoulder_abduction');
-delete from public.exercise_sessions s using public.exercise_prescriptions p
-  where p.id = s.prescription_id and p.exercise not in ('squat', 'shoulder_abduction');
-delete from public.exercise_prescriptions where exercise not in ('squat', 'shoulder_abduction');
--- cascade drops only the foreign key from exercise_prescriptions and the table's own policies.
-drop table if exists public.custom_exercises cascade;
-alter table public.exercise_prescriptions drop column if exists custom_exercise_id;
-
--- 3. Removed functions.
+-- 2. Removed functions (before the tables: some return their row types).
 drop function if exists public.admin_list_accounts(), public.admin_list_assignments(),
   public.admin_set_role(uuid, text), public.admin_set_admin(uuid, boolean),
   public.admin_assign(uuid, uuid), public.admin_unassign(uuid, uuid), public.bootstrap_admin(uuid),
@@ -40,6 +30,17 @@ drop function if exists public.admin_list_accounts(), public.admin_list_assignme
   public.record_care_rep(uuid, uuid, uuid, text, jsonb, jsonb),
   public.record_care_rep(uuid, uuid, uuid, text, jsonb, jsonb, jsonb),
   public.can_view_care(uuid), public.is_assigned_therapist(uuid);
+
+-- 3. Removed tables. Custom-exercise plans and their reps go with them.
+drop table if exists public.dataset_examples, public.dataset_versions, public.rep_reviews,
+  public.notes, public.ai_usage, public.profiles;
+delete from public.exercise_reps where exercise not in ('squat', 'shoulder_abduction');
+delete from public.exercise_sessions s using public.exercise_prescriptions p
+  where p.id = s.prescription_id and p.exercise not in ('squat', 'shoulder_abduction');
+delete from public.exercise_prescriptions where exercise not in ('squat', 'shoulder_abduction');
+-- cascade drops only the foreign key from exercise_prescriptions and the table's own policies.
+drop table if exists public.custom_exercises cascade;
+alter table public.exercise_prescriptions drop column if exists custom_exercise_id;
 
 -- 4. Profiles: role chosen at sign-up (patient or clinician), email for "add patient
 --    by email", and the time the person agreed to share measurements.

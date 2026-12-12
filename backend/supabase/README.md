@@ -22,3 +22,27 @@ After `20261213010000_trustpose_cleanup.sql` the tables are:
 | `exercise_prescriptions` | Exercises a clinician assigned |
 | `exercise_sessions` | One row per session |
 | `exercise_reps` | Keypoints, ROM and trust flags per rep |
+
+`20261213020000_storage_policies.sql` drops the old video-upload policies.
+Supabase does not allow SQL to delete storage buckets, so on a database that had
+the PhysioTrace buckets (`uploads`, `review-clips`, `exercise-demos`), delete
+them once in the dashboard (Storage) or with the Storage API and the secret key:
+
+```bash
+curl -X DELETE "$NEXT_PUBLIC_SUPABASE_URL/storage/v1/bucket/uploads" \
+  -H "apikey: $SUPABASE_SECRET_KEY" -H "Authorization: Bearer $SUPABASE_SECRET_KEY"
+```
+
+## Access rules
+
+Row level security is on for every table and the `anon` role has no access.
+Signed-in users can only read: their own profile, the people they are linked to,
+and the plans, sessions and reps of linked patients (clinicians) or their own
+(patients). Clinicians insert and edit plans for linked patients only (daily
+target, instructions and dates). Patients insert their own sessions. Reps are
+written by the API with the secret key through `record_care_rep`. Links are made
+and removed only through `add_patient_by_email` and `remove_my_clinician`.
+Nothing can be deleted directly.
+
+Deleting an account that already has a link, plan or session is refused by the
+foreign keys (inherited from PhysioTrace); remove its rows first.

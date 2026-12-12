@@ -225,9 +225,15 @@ button:disabled {
 .field {
   display: grid;
   gap: var(--s1);
+  min-width: 0;
   margin: 0;
   border: 0;
   padding: 0;
+}
+.field > input:not([type="checkbox"]):not([type="radio"]),
+.field > select {
+  width: 100%;
+  min-width: 0;
 }
 .field label,
 .field legend {

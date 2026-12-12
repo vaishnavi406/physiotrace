@@ -696,8 +696,20 @@ fixture), the demo, Google sign-in, the AI assistant, the template's `notes`,
 - Consent: `care_profiles.consent_at` stores when the person agreed. The
   database refuses a sign-up without it.
 
-**Database:** one migration, `20261213010000_trustpose_cleanup.sql`. Earlier
-migrations are unchanged, so an existing database upgrades with this file.
+**Database:** `20261213010000_trustpose_cleanup.sql` plus
+`20261213020000_storage_policies.sql`. Earlier migrations are unchanged, so an
+existing database upgrades with these files. Applied to a fresh Supabase project
+on 2026-12-13: row level security is on for every table, `anon` has no grants,
+and a 32-check probe with real tokens for two unlinked patient/clinician pairs
+passed (linked access works; cross-account reads, writes, deletes, direct RPC
+calls and sign-up without consent are refused). See `backend/supabase/README.md`.
+
+**Checked end to end** against that project with headless Chrome and a
+REHAB24-6 squat video as the camera: sign-up with consent, add patient by email,
+assign an exercise, live session (reps saved through the API; dim-light reps came
+out Unclear with the hint), summary, and the clinician detail page (chart from
+Trusted reps only, "Data trust: n of m reps"). The screenshots show a dataset
+subject, so they are not in the repo.
 
 **Check it**
 ```
