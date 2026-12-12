@@ -77,7 +77,7 @@ ends with `failed=0`, and the two results files match the numbers below.
 Run from `research/` after Phase 1:
 
 ```
-.venv/Scripts/python.exe -m pytest              # 33 tests
+.venv/Scripts/python.exe -m pytest              # 36 tests
 .venv/Scripts/python.exe build_table.py         # about 15 s
 .venv/Scripts/python.exe plot_angles.py
 ```
@@ -99,8 +99,18 @@ three plots match the committed ones.
 
 - 3.1% of rows have an undefined angle (63,372) and are left out; MediaPipe
   found a pose in every rep frame.
-- Removing the per-video bias cuts frames over 10° from 21.2% to 11.6% on
-  camera 17 and from 25.1% to 14.1% on camera 18.
+- **Bias correction changed before Phase 3 (decision 3 revised).** The main
+  error now removes the median difference for the same joint, camera and
+  exercise over all other subjects, so it never uses the test subject's own
+  data. The first version, the median over each video's own frames, could
+  absorb a whole-video tracking failure; it stays in the table as
+  `error_video`, for a sensitivity analysis only.
+- Frames over 10°:
+
+  | Camera | Main error (other subjects) | Per-video (sensitivity) | Raw |
+  |---|---|---|---|
+  | c17 | 16.2% | 11.6% | 21.2% |
+  | c18 | 18.7% | 14.1% | 25.1% |
 - Video biases are mostly small (SD 2 to 8° across videos), but in some videos
   MediaPipe is wrong the same way for the whole video. Then the "bias" is a
   tracking failure: camera 18 right elbow in PM_013 has a bias of 122° with
@@ -120,10 +130,13 @@ For the paper. Add to this list as they come up.
   flags about 0.1% of good frames by design.
 - Timing could not be confirmed in 6 camera 18 side-view videos (see Phase 1).
 
-- **Per-video bias can hide steady tracking failures.** If MediaPipe gets a
-  joint wrong the same way for a whole video (usually a hidden limb), the
-  median removes most of that error. 27 of 1,024 video-joint biases are over
-  15° from the typical bias for their joint and camera.
+- **Bias correction leaves person-to-person offsets in the error.** The main
+  error removes one offset per joint, camera and exercise, learned from other
+  subjects. Differences in body shape and marker placement between people stay
+  in the error, so it is a little pessimistic. The per-video version removes
+  them but can also hide a tracking failure that lasts a whole video (27 of
+  1,024 video-joint biases are over 15° from the typical one); it is reported
+  as a sensitivity analysis.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 

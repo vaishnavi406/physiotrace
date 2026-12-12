@@ -9,8 +9,11 @@ undefined.md.
 Columns:
 - angle_mp, angle_true: 2D angle from MediaPipe and from the ground truth.
 - difference: angle_mp - angle_true. error_raw is its size.
-- bias: median difference over the usable frames of that video, camera and
-  joint. error is |difference - bias|, the main error (decision 3).
+- bias: median difference over the usable frames of the same joint, camera
+  and exercise from all OTHER subjects. error is |difference - bias|, the main
+  error (decision 3). It never uses the test subject's own data.
+- bias_video, error_video: the same with the median over that video's own
+  usable frames instead. A sensitivity analysis only.
 - undefined: a ground-truth segment is under half its median length
   (decision 4). no_pose: MediaPipe found nobody. usable: neither of these.
 - visibility, presence: lowest of the triplet's three landmarks.
@@ -20,7 +23,7 @@ Columns:
 import numpy as np
 import pandas as pd
 
-from angles import angle, bias, segment_lengths, undefined
+from angles import angle, bias, other_subject_bias, segment_lengths, undefined
 from dataset import CACHE_DIR, ROOT, facing, list_recordings, read_reps, rep_frames
 from mapping import JOINTS, landmark_ids, truth_ids
 from wrong_person import hip_distance, is_wrong_person, load_cutoffs
@@ -80,8 +83,8 @@ def recording_rows(recording, cutoff):
             "angle_true": angle_true,
             "difference": difference,
             "error_raw": np.abs(difference),
-            "bias": offset,
-            "error": np.abs(difference - offset),
+            "bias_video": offset,
+            "error_video": np.abs(difference - offset),
             "visibility": np.min([point[:, 3] for point in found], axis=0),
             "presence": np.min([point[:, 4] for point in found], axis=0),
             "undefined": short,
@@ -111,6 +114,8 @@ def build():
         cutoff = cutoffs[f"{recording.camera} Ex{recording.exercise}"]
         parts.append(recording_rows(recording, cutoff))
     table = pd.concat(parts, ignore_index=True)
+    table["bias"] = other_subject_bias(table)
+    table["error"] = (table.difference - table.bias).abs()
     for column in ("video", "camera", "joint", "subtype", "orientation"):
         table[column] = table[column].astype("category")
     for column in table.select_dtypes("float64"):
@@ -119,31 +124,35 @@ def build():
 
 
 def bias_report(table):
-    """Per-joint bias, and the raw and corrected error it leads to."""
+    """Per-joint bias, and the error left after removing it, both ways."""
     usable = table[table.usable]
-    per_video = usable.groupby(["camera", "joint", "video"], observed=True).bias.first()
+    per_video = usable.groupby(["camera", "joint", "video"], observed=True).bias_video.first()
     lines = ["# Phase 2: angle bias and error", "", "Made by `build_table.py`."]
     lines += [
         "",
         "Difference is MediaPipe minus ground truth, in degrees, over usable rep frames.",
-        "Bias is the median difference per video, camera and joint; the spread",
-        "column shows how much it varies between videos. Error is after removing it.",
         "",
-        "| Camera | Joint | Frames | Mean difference | Mean of video biases "
-        "| Spread of video biases (SD) | Median raw error | Median error |",
+        "- **error** (main): removes the median difference for the same joint, camera",
+        "  and exercise over all other subjects (leave one subject out).",
+        "- **error_video** (sensitivity only): removes the median difference over the",
+        "  video's own frames. It can absorb a tracking failure that lasts a whole video.",
+        "- **error_raw**: nothing removed.",
+        "",
+        "| Camera | Joint | Frames | Mean difference | Spread of video biases (SD) "
+        "| Median raw error | Median error | Median error_video |",
         "|---|---|---|---|---|---|---|---|",
     ]
     for (camera, joint), group in usable.groupby(["camera", "joint"], observed=True):
         videos = per_video.loc[camera, joint]
         lines.append(
             f"| {camera} | {joint} | {len(group):,} | {group.difference.mean():.1f} "
-            f"| {videos.mean():.1f} | {videos.std():.1f} "
-            f"| {group.error_raw.median():.1f} | {group.error.median():.1f} |"
+            f"| {videos.std():.1f} | {group.error_raw.median():.1f} "
+            f"| {group.error.median():.1f} | {group.error_video.median():.1f} |"
         )
     lines += ["", "## Share of frames over each error threshold", ""]
     lines += ["| Camera | Error | > 5° | > 10° | > 15° |", "|---|---|---|---|---|"]
     for camera, group in usable.groupby("camera", observed=True):
-        for column in ("error_raw", "error"):
+        for column in ("error", "error_video", "error_raw"):
             shares = [f"{100 * (group[column] > t).mean():.1f}%" for t in (5, 10, 15)]
             lines.append(f"| {camera} | {column} | " + " | ".join(shares) + " |")
     return lines

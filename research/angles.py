@@ -33,3 +33,20 @@ def bias(difference, usable):
     """Median signed difference over the usable frames (NaN if there are none)."""
     values = difference[usable]
     return float(np.median(values)) if len(values) else float("nan")
+
+
+def other_subject_bias(table):
+    """For each row, the median difference of all other subjects' usable rows
+    with the same joint, camera and exercise. NaN if no other subject has any.
+
+    table needs the columns subject, joint, camera, exercise, difference, usable.
+    """
+    result = np.full(len(table), np.nan)
+    keys = ["joint", "camera", "exercise"]
+    for _, group in table.groupby(keys, observed=True, sort=False):
+        usable = group[group.usable.to_numpy()]
+        for subject, rows in group.groupby("subject", sort=False):
+            others = usable.difference[usable.subject.to_numpy() != subject].to_numpy()
+            if len(others):
+                result[table.index.get_indexer(rows.index)] = np.median(others)
+    return result

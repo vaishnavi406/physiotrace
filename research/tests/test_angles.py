@@ -1,7 +1,8 @@
 import numpy as np
+import pandas as pd
 import pytest
 
-from angles import angle, bias, segment_lengths, undefined
+from angles import angle, bias, other_subject_bias, segment_lengths, undefined
 
 
 def point(x, y):
@@ -53,3 +54,38 @@ def test_bias_is_the_median_of_usable_frames():
     difference = np.array([1.0, 2.0, 30.0, -50.0])
     assert bias(difference, np.array([True, True, True, False])) == 2.0
     assert np.isnan(bias(difference, np.zeros(4, bool)))
+
+
+def test_bias_comes_only_from_other_subjects():
+    table = pd.DataFrame({
+        "subject": [1, 1, 2, 2, 3, 3],
+        "joint": ["left_knee"] * 6,
+        "camera": ["c17"] * 6,
+        "exercise": [6] * 6,
+        "difference": [100.0, 100.0, 2.0, 4.0, 6.0, 8.0],
+        "usable": [True] * 6,
+    })
+    # Subject 1's own 100s never count; subject 2 sees 100, 100, 6, 8.
+    assert other_subject_bias(table).tolist() == [5.0, 5.0, 54.0, 54.0, 52.0, 52.0]
+
+
+def test_bias_skips_unusable_rows_and_keeps_groups_apart():
+    table = pd.DataFrame({
+        "subject": [1, 2, 2, 1, 2],
+        "joint": ["left_knee"] * 3 + ["left_hip"] * 2,
+        "camera": ["c17"] * 5,
+        "exercise": [6] * 5,
+        "difference": [0.0, 3.0, 99.0, 0.0, -7.0],
+        "usable": [True, True, False, True, True],
+    })
+    result = other_subject_bias(table)
+    assert result[0] == 3.0 and result[3] == -7.0
+    assert result[1] == result[2] == 0.0
+
+
+def test_bias_is_nan_when_no_other_subject_did_the_exercise():
+    table = pd.DataFrame({
+        "subject": [1, 1], "joint": ["left_knee"] * 2, "camera": ["c17"] * 2,
+        "exercise": [6] * 2, "difference": [1.0, 2.0], "usable": [True, True],
+    })
+    assert np.isnan(other_subject_bias(table)).all()
