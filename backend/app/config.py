@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(512, validation_alias="LLM_MAX_TOKENS")
     # Comma-separated emails made admin on their first Google sign-in.
     admin_emails: str = Field("", validation_alias="ADMIN_EMAILS")
+    # Original consent-based review clip upload. Off by default: video stays on the device.
+    clip_upload: bool = Field(False, validation_alias="CLIP_UPLOAD")
 
 
 settings = Settings()

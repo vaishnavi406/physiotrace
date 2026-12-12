@@ -98,18 +98,17 @@ export function RepList({
             <div>
               <strong>{exerciseInfo(rep, customs).name}</strong>
               <small>
-                {rep.exercise_day} · {Math.round(rep.confidence * 100)}%
-                confidence
+                {rep.exercise_day}
+                {typeof rep.rom === "number" &&
+                  " · " + Math.round(rep.rom) + "° range of motion"}
               </small>
-              <p>{rep.feedback}</p>
+              {rep.trusted === false && <p>Move so your whole body is visible.</p>}
             </div>
-            <span className={"badge " + rep.label}>
-              {rep.label === "correct"
-                ? "Accepted"
-                : rep.label === "incorrect"
-                  ? "Adjustment"
-                  : "Pending review"}
-            </span>
+            {typeof rep.trusted === "boolean" && (
+              <span className={"badge " + (rep.trusted ? "correct" : "inconclusive")}>
+                {rep.trusted ? "Trusted" : "Unclear"}
+              </span>
+            )}
             <button
               type="button"
               className="secondary watch-button"

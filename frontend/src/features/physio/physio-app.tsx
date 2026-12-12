@@ -35,7 +35,9 @@ import { NavItem } from "./app-shell";
 import type { Replay, ReplaySource } from "./rep-list";
 import { PrescriptionForm } from "./prescription-form";
 import { FeedbackPage, HistoryPage, TodayPage } from "./patient-pages";
-import { ExercisesPage, PlansPage, QueuePage } from "./therapist-pages";
+import { ExercisesPage, PlansPage } from "./therapist-pages";
+import { CLIP_UPLOAD } from "./trust-config";
+import type { RepTrust } from "./trust";
 
 export function PhysioApp({ demo = false }: { demo?: boolean }) {
   const token = useRef("");
@@ -72,9 +74,6 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
   // Saving waits for the restore to render, so an empty first state never overwrites saved data.
   const [demoReady, setDemoReady] = useState(false);
   const profile = overview?.profile;
-  const queue = demo
-    ? reps.filter((r) => r.label === "inconclusive")
-    : (overview?.queue ?? []);
   const [customs, setCustoms] = useState<CustomExercise[]>([]);
   // Admin console. viewRole is the experience an admin chose (null: their own role).
   const [adminPage, setAdminPage] = useState(false);
@@ -102,8 +101,9 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
   const info = (item: Parameters<typeof exerciseInfo>[0]) =>
     exerciseInfo(item, customs);
   const todayReps = reps.filter((r) => r.exercise_day === localDay());
-  const accepted = todayReps.filter((r) => r.label === "correct").length;
-  const pending = todayReps.filter((r) => r.label === "inconclusive").length;
+  // Every rep counts; Unclear ones are kept out of the therapist's ROM chart.
+  const accepted = todayReps.length;
+  const pending = todayReps.filter((r) => r.trusted === false).length;
   const target = plans.reduce((sum, p) => sum + p.daily_target, 0);
 
   const request = useCallback(
@@ -507,25 +507,6 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
         next === "patient" ? { ...demoPatient, ...consent } : demoTherapist,
       prescriptions: demoPlans,
     });
-    if (next === "therapist" && !reps.some((r) => r.label === "inconclusive"))
-      setReps((current) => [
-        ...current,
-        {
-          id: crypto.randomUUID(),
-          session_id: "demo-session",
-          prescription_id: "demo-squat",
-          patient_id: demoPatient.id,
-          exercise: "squat",
-          exercise_day: localDay(),
-          created_at: new Date().toISOString(),
-          label: "inconclusive",
-          error_type: "tracking",
-          confidence: 0.5,
-          feedback: "Tracking was uncertain.",
-          model_version: MODEL_VERSION,
-          frames: sampleFrames,
-        },
-      ]);
   }
   async function demoVideoFor(customId: string) {
     if (demo || demoVideoUrls[customId]) return;
@@ -556,8 +537,15 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
   async function record(
     frames: PoseFrame[],
     evaluation: Evaluation,
+    trust: RepTrust,
     video?: Blob,
-  ): Promise<Evaluation> {
+  ): Promise<Rep> {
+    const trustFields = {
+      rom: trust.rom,
+      trusted: trust.trusted,
+      trusted_share: trust.trusted_share,
+      joint_trust: trust.joints,
+    };
     if (!session) throw new Error("Start an exercise session first.");
     const rep: Rep = demo
       ? {
@@ -570,10 +558,12 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
           exercise_day: localDay(),
           created_at: new Date().toISOString(),
           frames,
+          ...trustFields,
         }
       : await request("/sessions/" + session.id + "/reps", "POST", {
           client_rep_id: crypto.randomUUID(),
           frames,
+          trust: trustFields,
         });
     // Link the rep to its custom exercise so lists can show its name.
     rep.prescription ??= {
@@ -586,6 +576,7 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
     }
     setReps((current) => [rep, ...current.filter((r) => r.id !== rep.id)]);
     if (
+      CLIP_UPLOAD &&
       !demo &&
       rep.label === "inconclusive" &&
       consent.review_consent &&
@@ -740,21 +731,13 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
             <>
               <NavItem
                 icon={role === "patient" ? "today" : "inbox"}
-                label={role === "patient" ? "Today’s plan" : "Review queue"}
-                short={role === "patient" ? "Today" : "Queue"}
+                label={role === "patient" ? "Today’s plan" : "Patients & plans"}
+                short={role === "patient" ? "Today" : "Patients"}
                 selected={page === "today"}
-                count={role === "therapist" && queue.length > 0 ? queue.length : undefined}
                 onClick={() => void openPage("today")}
               />
               {role === "therapist" && (
                 <>
-                  <NavItem
-                    icon="users"
-                    label="Patients & plans"
-                    short="Patients"
-                    selected={page === "plans"}
-                    onClick={() => void openPage("plans")}
-                  />
                   <NavItem
                     icon="plus"
                     label="Add exercise"
@@ -1001,13 +984,10 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
               info={info(session.plan)}
               demoVideoUrl={demoVideoUrls[customIdOf(session.plan) ?? ""]}
               demo={demo}
-              uploadConsent={consent.review_consent}
+              uploadConsent={CLIP_UPLOAD && consent.review_consent}
               todayCount={
-                todayReps.filter(
-                  (r) =>
-                    r.prescription_id === session.plan.id &&
-                    r.label === "correct",
-                ).length
+                todayReps.filter((r) => r.prescription_id === session.plan.id)
+                  .length
               }
               onRep={record}
               onClose={endSession}
@@ -1019,8 +999,8 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
                 demo={demo}
                 audience="therapist"
               />
-            ) : page === "plans" ? (
-              <PlansPage therapistPatients={therapistPatients} therapistPlans={therapistPlans} info={info}>
+            ) : page === "today" || page === "plans" ? (
+              <PlansPage therapistPatients={therapistPatients} therapistPlans={therapistPlans} info={info} reps={reps}>
                 <PrescriptionForm
                   customs={customs.filter((c) => c.status === "ready")}
                   patients={
@@ -1063,30 +1043,7 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
               </PlansPage>
             ) : page === "exercises" ? (
               <ExercisesPage customs={customs} busy={busy} demo={demo} submitExercise={submitExercise} />
-            ) : (
-              <QueuePage
-                demo={demo}
-                setNotice={setNotice}
-                load={load}
-                loading={loading}
-                queue={queue}
-                overview={overview}
-                customs={customs}
-                selected={selected}
-                busy={busy}
-                inspect={inspect}
-                info={info}
-                pose={pose}
-                clip={clip}
-                saveReview={saveReview}
-                label={label}
-                setLabel={setLabel}
-                errorType={errorType}
-                setErrorType={setErrorType}
-                feedback={feedback}
-                setFeedback={setFeedback}
-              />
-            )
+            ) : null
           ) : page === "assistant" ? (
             <Assistant token={() => token.current} demo={demo} />
           ) : page === "today" ? (
@@ -1174,7 +1131,7 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
               Camera video stays on this device by default. Pose keypoints and
               rep results are saved as care records when you sign in.
             </p>
-            <label className="consent-choice">
+            {CLIP_UPLOAD && <label className="consent-choice">
               <input
                 type="checkbox"
                 checked={consentDraft.review_consent}
@@ -1192,7 +1149,7 @@ export function PhysioApp({ demo = false }: { demo?: boolean }) {
                   clips; an existing signed link can last up to 60 seconds.
                 </small>
               </span>
-            </label>
+            </label>}
             <label className="consent-choice">
               <input
                 type="checkbox"

@@ -15,7 +15,13 @@ from app.template import TEMPLATE_VERSION, TemplateModel, classify_template
 router = APIRouter(prefix="/physio", tags=["physio"])
 # The embedded prescription tells the UI which custom exercise a rep belongs to.
 REP_FIELDS = ("id,session_id,prescription_id,patient_id,exercise,exercise_day,label,error_type,confidence,feedback,"
-              "model_version,clip_path,created_at,prescription:exercise_prescriptions(custom_exercise_id)")
+              "model_version,clip_path,created_at,rom,trusted,trusted_share,joint_trust,"
+              "prescription:exercise_prescriptions(custom_exercise_id)")
+# The eight joints the TrustPose detector scores (research/mapping.py).
+JOINT_NAMES = Literal["left_elbow", "left_shoulder", "left_hip", "left_knee",
+                      "right_elbow", "right_shoulder", "right_hip", "right_knee"]
+# How many days of reps the therapist's progress chart shows.
+PROGRESS_DAYS = 90
 CUSTOM_FIELDS = ("id,therapist_id,name,description,steps,view,status,status_detail,model,model_version,demo_video_path,"
                  "demo_start_ms,demo_end_ms,created_at")
 
@@ -101,9 +107,25 @@ class SessionInput(Consent):
     timezone: str = Field(max_length=80)
 
 
+class JointTrust(BaseModel):
+    rom: float = Field(ge=0, le=180)
+    trusted_share: float = Field(ge=0, le=1)
+    trusted: bool
+
+
+class RepTrust(BaseModel):
+    """Range of motion and trust flag, worked out in the browser by the TrustPose detector."""
+    rom: float = Field(ge=0, le=180)
+    trusted: bool
+    trusted_share: float = Field(ge=0, le=1)
+    joint_trust: dict[JOINT_NAMES, JointTrust] = Field(default_factory=dict)
+
+
 class RepInput(BaseModel):
     client_rep_id: UUID
     frames: list[PoseFrame] = Field(min_length=6, max_length=180)
+    # Optional so older clients still work; their reps have no ROM or trust flag.
+    trust: RepTrust | None = None
 
 
 class ReviewInput(BaseModel):
@@ -147,14 +169,16 @@ async def overview(ctx: Context, day: date | None = None, view: Literal["patient
         # Filter to this account as the therapist: an admin may also be someone's patient.
         patients = await ctx.call("GET", f"/rest/v1/care_assignments?therapist_id=eq.{uid}"
                                          "&select=patient_id,care_profiles!care_assignments_patient_id_fkey(*)")
-        reps = await ctx.call("GET", f"/rest/v1/exercise_reps?label=eq.inconclusive&patient_id=neq.{uid}"
-                                     f"&select={REP_FIELDS}&order=created_at.asc&limit=100")
+        # Recent reps of assigned patients (RLS), for the progress chart and session detail.
+        since = chosen - timedelta(days=PROGRESS_DAYS)
+        reps = await ctx.call("GET", f"/rest/v1/exercise_reps?patient_id=neq.{uid}&exercise_day=gte.{since}"
+                                     f"&select={REP_FIELDS}&order=created_at.desc&limit=2000")
         customs = await ctx.call("GET", f"/rest/v1/custom_exercises?therapist_id=eq.{uid}"
                                         f"&select={CUSTOM_FIELDS}&order=created_at.desc&limit=100")
         # Current and upcoming plans this therapist wrote, for the Patients & plans section.
         plans = await ctx.call("GET", f"/rest/v1/exercise_prescriptions?therapist_id=eq.{ctx.user['id']}"
                                       f"&ends_on=gte.{chosen}&select=*&order=created_at.desc&limit=200")
-        return {"profile": profile, "patients": patients, "queue": reps, "custom_exercises": customs,
+        return {"profile": profile, "patients": patients, "reps": reps, "custom_exercises": customs,
                 "prescriptions": plans}
     user_id = ctx.user["id"]
     prescriptions = await ctx.call("GET", f"/rest/v1/exercise_prescriptions?patient_id=eq.{user_id}&starts_on=lte.{chosen}&ends_on=gte.{chosen}&select=*")
@@ -228,6 +252,7 @@ async def submit_rep(session_id: UUID, data: RepInput, ctx: Context, response: R
         "p_patient": ctx.user["id"], "p_session": str(session_id), "p_client_id": str(data.client_rep_id),
         "p_exercise": plan["exercise"],
         "p_evaluation": evaluation.model_dump(), "p_frames": [f.model_dump() for f in data.frames],
+        "p_trust": data.trust.model_dump() if data.trust else None,
     }, service=True)
     return saved[0] if isinstance(saved, list) else saved
 
@@ -267,6 +292,8 @@ async def prescribe(data: PrescriptionInput, ctx: Context) -> object:
 @router.put("/reps/{rep_id}/clip", status_code=201)
 async def upload_clip(rep_id: UUID, request: Request, ctx: Context) -> dict:
     profile = await ctx.profile("patient")
+    if not settings.clip_upload:
+        raise HTTPException(403, "Clip upload is turned off. Video stays on the device.")
     if not profile["review_consent"]:
         raise HTTPException(403, "Review-upload consent is required.")
     rows = await ctx.call("GET", f"/rest/v1/exercise_reps?id=eq.{rep_id}&patient_id=eq.{ctx.user['id']}&select=*,exercise_sessions(review_consent)")

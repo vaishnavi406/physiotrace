@@ -11,11 +11,12 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 4. RQ2, a better detector | Done |
 | 5. RQ4, lying down | Done (COCO proxy and REHAB24-6 push-ups) |
 | 6. RQ3, does filtering help? | Done (DTW negative result, random forest main result) |
-| 7 to 8 | Not started |
+| 7. Integrate into the app | Done |
+| 8. Paper outputs | Not started |
 
 **Research is frozen (2026-12-12).** The research analyses in `research/` are
-final: no further analyses. Remaining work is Phase 7 (app integration) and
-Phase 8 (paper write-up from the existing results).
+final: no further analyses. Remaining work is Phase 8 (paper write-up from the
+existing results).
 
 ## Setup (once)
 
@@ -602,6 +603,69 @@ Findings:
 - So the app's use of the detector, flagging a rep as Unclear from its
   trusted-frame ratio while charting ROM from all frames, is supported. Removing
   flagged frames is not (see the ROM section above).
+
+## Phase 7: the detector in the app
+
+Built as the user asked: simple, no new pages, no review workflow, no new libraries.
+
+**What it does**
+- **Browser detector.** `frontend/src/features/physio/trust.ts` is a plain
+  TypeScript copy of `research/features.py` (`rep_features`) and
+  `research/detector_runtime.py`. It samples each rep to 10 FPS (the first frame
+  in each 100 ms) and scores every frame-joint with `detector.json`. The JSON is a
+  copy of `research/models/detector.json`; a test checks they are identical.
+- **Per rep, per joint.** ROM is max minus min of the joint angle over ALL
+  sampled frames (no frame removal, see the ROM check in Phase 6). A joint is
+  Trusted if at least 50% of its frames score below 0.267, otherwise Unclear. The
+  rep's own ROM and flag come from the joints the exercise measures: the more
+  trusted knee for squats, both shoulders (mean ROM, both must be Trusted) for
+  shoulder abduction. A therapist exercise on other landmarks uses its own angle
+  and the pooled share of all 8 joints.
+- **One config file.** `frontend/src/features/physio/trust-config.ts`:
+  `DETECTOR_THRESHOLD` (0.2668973591814431, from detector.json), `TRUSTED_SHARE`
+  (0.5) and `CLIP_UPLOAD` (false).
+- **Patient screen.** The live session counts every rep, shows the last rep's ROM,
+  and on an Unclear rep shows one hint: "Move so your whole body is visible." The
+  correct/incorrect banner, the incorrect-rep replay pause and "waiting for
+  review" are gone. History shows ROM and a Trusted/Unclear badge instead of the
+  verdict. The demo buttons are "Good rep" and "Poorly tracked rep".
+- **Clinician screen.** The therapist's first page is now Patients & plans
+  (the review queue is hidden, not deleted). Each patient card has one ROM
+  progress chart (per session mean of Trusted reps only, last 90 days, one line
+  per exercise) and the five most recent sessions, with a "Data trust: n of m
+  reps" badge and Unclear reps greyed.
+- **Verdict hidden.** The rule classifier still runs and its columns are still
+  stored, so nothing old breaks, but no screen shows it and nothing routes on it.
+- **Privacy.** The backend receives keypoints plus `rom`, `trusted`,
+  `trusted_share` and per-joint trust. Clip upload is behind `CLIP_UPLOAD`
+  (frontend) and `CLIP_UPLOAD` env / `settings.clip_upload` (backend), both off
+  by default; with it off the API answers 403 and the consent choice is hidden.
+- **Database.** One migration, `20261212010000_trustpose.sql`: four nullable
+  columns on `exercise_reps` and `record_care_rep` with a new `p_trust` argument.
+  Reps saved before Phase 7 have no ROM and are left out of the chart.
+
+**Check it**
+```
+cd frontend && npm test && npm run typecheck     # 29 tests, incl. trust.test.ts
+cd backend && uv run pytest                      # 34 passed, 3 skipped
+cd research && .venv/Scripts/python -m pytest    # 106 passed
+```
+`trust.test.ts` compares the TypeScript scores with Python's on
+`ml/fixtures/trust_rep.json`, a synthetic 75-frame squat with one leg lost and a
+wrist leaving the picture (no REHAB24-6 data). Every frame-joint score matches to
+1e-9, and so do the ROM and trusted share. Regenerate the fixture with
+`cd research && PYTHONPATH=. .venv/Scripts/python tests/fixtures/make_trust_fixture.py`.
+The browser puts normalised points on a 480 px tall frame (`PIXEL_HEIGHT`)
+because the features add a tiny constant (1e-6) that is not scale-free; the
+fixture uses the same height.
+
+**Try it:** `cd frontend && npm run dev`, open `/demo`, start the squat, press
+"Good rep" and "Poorly tracked rep", then switch to Therapist.
+
+**Not done:** the migration was not applied to a live Supabase project here (no
+local database). It was compared line by line with the current
+`record_care_rep`. Tracking-loss logging per session (decision 7) was left out
+to keep this phase to the user's six points.
 
 ## Exceptions to the original team's rules
 

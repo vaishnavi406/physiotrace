@@ -35,6 +35,12 @@ export type Rep = Evaluation & {
   frames?: PoseFrame[];
   // In-memory object URL for a clip recorded in this browser session.
   local_clip_url?: string;
+  // TrustPose: range of motion in degrees and the detector's trust flag.
+  // Missing on reps saved before Phase 7.
+  rom?: number | null;
+  trusted?: boolean | null;
+  trusted_share?: number | null;
+  joint_trust?: Record<string, { rom: number; trusted_share: number; trusted: boolean }> | null;
 };
 export type Review = {
   id: string;

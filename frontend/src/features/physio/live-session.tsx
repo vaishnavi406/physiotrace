@@ -22,7 +22,7 @@ import { setupPrompt } from "./setup-prompt";
 import { MovementGauge } from "./movement-gauge";
 import type { ExerciseInfo, Movement } from "./movement";
 import { createPoseLandmarker } from "./pose-model";
-import { PoseReplay } from "./pose-replay";
+import { repTrust, type RepTrust } from "./trust";
 import { TrimmedVideo } from "./trimmed-video";
 import type { Prescription } from "./types";
 import { FinishOverlay, SetupOverlay, cameraErrorMessage } from "./session-overlays";
@@ -37,7 +37,21 @@ type Take = {
   chunks: Blob[];
   done?: (blob?: Blob) => void;
 };
-const REPLAY_PAUSE_MS = 3000;
+const ERROR_PAUSE_MS = 3000;
+// Demo only: a poorly tracked rep has low visibility and limbs that jump about.
+const LIMBS = [13, 14, 15, 16, 25, 26, 27, 28];
+function shaky(frame: PoseFrame, i: number, ids: number[]): PoseFrame {
+  const d = [0.07, -0.05, 0.04, -0.08, 0.06][i % 5];
+  return {
+    ...frame,
+    points: frame.points.map((p, k) =>
+      ids.includes(k)
+        ? { ...p, x: p.x + d, y: p.y - d * 0.6, visibility: Math.min(p.visibility, 0.3) }
+        : p,
+    ),
+  };
+}
+export const UNCLEAR_HINT = "Move so your whole body is visible.";
 
 type Props = {
   plan: Prescription;
@@ -51,8 +65,9 @@ type Props = {
   onRep: (
     frames: PoseFrame[],
     evaluation: Evaluation,
+    trust: RepTrust,
     clip?: Blob,
-  ) => Promise<Evaluation>;
+  ) => Promise<unknown>;
   onClose: () => Promise<void>;
 };
 
@@ -114,26 +129,12 @@ export function LiveSession({
   const [finishPrompt, setFinishPrompt] = useState(false);
   const targetPrompted = useRef(todayCount >= plan.daily_target);
   const [error, setError] = useState(""),
-    [accepted, setAccepted] = useState(0),
-    [pending, setPending] = useState(0);
-  const [last, setLast] = useState<{
-    frames: PoseFrame[];
-    evaluation: Evaluation;
-    url?: string;
-  } | null>(null);
-  const lastUrl = useRef<string | null>(null);
+    [done, setDone] = useState(0),
+    [unclear, setUnclear] = useState(0);
+  // The last rep's range of motion and trust flag.
+  const [last, setLast] = useState<RepTrust | null>(null);
   const smallCanvas = useRef<HTMLCanvasElement | null>(null);
-  const replayPanel = useRef<HTMLDivElement>(null);
-  const lastLabel = last?.evaluation.label;
-
-  // A rep that needs attention must be seen, not left below the fold.
-  useEffect(() => {
-    if (lastLabel && lastLabel !== "correct")
-      replayPanel.current?.scrollIntoView({
-        behavior: "smooth",
-        block: "nearest",
-      });
-  }, [last, lastLabel]);
+  const tone = last ? (last.trusted ? "correct" : "inconclusive") : "";
 
   const discardTake = (take: Take) => {
     take.rec.ondataavailable = null;
@@ -238,30 +239,23 @@ export function LiveSession({
       const frames = clip
         ? alignLeadIn(spec, segment, take.started - segmentStart)
         : segment;
+      // The rule verdict is still stored, but not shown: the research found it unreliable.
       const local = movement.classify(frames, plan.confidence_threshold);
-      setFeedback(local.feedback);
-      const saved = await onRep(
-        frames,
-        local,
-        clip,
-      );
+      const trust = repTrust(frames, spec);
+      await onRep(frames, local, trust, clip);
       if (!mounted.current) return;
-      if (lastUrl.current) URL.revokeObjectURL(lastUrl.current);
-      const url = clip ? URL.createObjectURL(clip) : undefined;
-      lastUrl.current = url ?? null;
-      setLast({ frames, evaluation: saved, url });
-      setFeedback(saved.feedback);
-      if (saved.label === "correct") {
-        setAccepted((n) => n + 1);
-        running.current = true;
-        setActive(true);
-      } else {
-        if (saved.label === "inconclusive") setPending((n) => n + 1);
-        // Give the patient time to watch the replay before tracking resumes.
-        resumeAt.current = performance.now() + REPLAY_PAUSE_MS;
-      }
+      setLast(trust);
+      setDone((n) => n + 1);
+      if (!trust.trusted) setUnclear((n) => n + 1);
+      setFeedback(
+        trust.trusted
+          ? "Range of motion " + Math.round(trust.rom) + "°."
+          : UNCLEAR_HINT,
+      );
+      running.current = true;
+      setActive(true);
     } catch (e) {
-      resumeAt.current = performance.now() + REPLAY_PAUSE_MS;
+      resumeAt.current = performance.now() + ERROR_PAUSE_MS;
       setError(
         e instanceof Error ? e.message : "The repetition could not be saved.",
       );
@@ -291,7 +285,6 @@ export function LiveSession({
     return () => {
       mounted.current = false;
       stopCamera();
-      if (lastUrl.current) URL.revokeObjectURL(lastUrl.current);
     };
   }, []);
 
@@ -542,28 +535,15 @@ export function LiveSession({
     }
   }
 
-  async function simulate(kind: "correct" | "incorrect" | "inconclusive") {
+  async function simulate(kind: "trusted" | "unclear") {
     const sample = info.custom?.sample_rep;
     let frames: PoseFrame[];
     if (plan.exercise === "custom") {
       if (!sample?.length) return;
-      // Replay a demo rep: as recorded, at half range (each joint blended halfway
-      // back toward its starting position), or poorly tracked.
-      const start = sample[0].points;
-      const changed = sample.map((f) => ({
-        ...f,
-        points: f.points.map((p, i) =>
-          kind === "incorrect"
-            ? {
-                ...p,
-                x: start[i].x + (p.x - start[i].x) * 0.5,
-                y: start[i].y + (p.y - start[i].y) * 0.5,
-              }
-            : kind === "inconclusive"
-              ? { ...p, visibility: 0.5 }
-              : p,
-        ),
-      }));
+      // Replay a demo rep as recorded, or poorly tracked.
+      const changed = sample.map((f, i) =>
+        kind === "unclear" ? shaky(f, i, LIMBS) : f,
+      );
       // Cut the rep out with the segmenter, exactly as live tracking would.
       const last = changed.at(-1)!;
       const cutter = new RepSegmenter(spec);
@@ -572,26 +552,31 @@ export function LiveSession({
           .map((f) => cutter.push(f))
           .find((r): r is PoseFrame[] => r !== null) ?? changed;
     } else {
-      const angles =
-        plan.exercise === "squat"
-          ? kind === "incorrect"
-            ? [175, 165, 145, 135, 145, 165, 175]
-            : [175, 165, 130, 95, 120, 165, 175]
-          : kind === "incorrect"
-            ? [5, 20, 40, 55, 40, 20, 5]
-            : [5, 20, 55, 90, 55, 20, 5];
-      frames = angles.map((a, i) =>
-        demoFrame(
+      const squat = plan.exercise === "squat";
+      const keys = squat
+        ? [175, 165, 130, 95, 120, 165, 175]
+        : [5, 20, 55, 90, 55, 20, 5];
+      // Ten frames a second, like the camera after sampling.
+      const angles = keys.flatMap((a, i) =>
+        i === keys.length - 1
+          ? [a]
+          : [0, 1, 2].map((s) => a + ((keys[i + 1] - a) * s) / 3),
+      );
+      frames = angles.map((a, i) => {
+        const frame = demoFrame(
           plan.exercise as BuiltinExercise,
           a,
-          i * 300,
-          kind === "inconclusive" ? 0.5 : 0.97,
-        ),
-      );
+          i * 100,
+          kind === "unclear" ? 0.3 : 0.97,
+        );
+        return kind === "unclear"
+          ? shaky(frame, i, squat ? [25, 26, 27, 28] : [13, 14, 15, 16])
+          : frame;
+      });
     }
     // Play the simulated movement on the gauge before judging it.
     peak.current = null;
-    const step = plan.exercise === "custom" ? 70 : 160;
+    const step = plan.exercise === "custom" ? 70 : 60;
     for (const f of frames) {
       const a = Math.round(measureSpec(spec, f.points, f.aspect_ratio).angle);
       setLiveAngle(a);
@@ -684,7 +669,7 @@ export function LiveSession({
             No audio ·{" "}
             {uploadConsent
               ? "Uncertain clips are shared with your therapist"
-              : "Clips stay on this device"}
+              : "Video stays on this device"}
           </span>
         </div>
         <MovementGauge
@@ -694,33 +679,23 @@ export function LiveSession({
         />
         </div>
         <div
-          className={"feedback-banner" + (lastLabel ? " tone-" + lastLabel : "")}
+          className={"feedback-banner" + (tone ? " tone-" + tone : "")}
           aria-live="polite"
         >
           <span className="feedback-icon" aria-hidden="true">
             <Icon
-              name={
-                lastLabel === "correct"
-                  ? "check"
-                  : lastLabel === "incorrect"
-                    ? "undo"
-                    : lastLabel === "inconclusive"
-                      ? "clock"
-                      : "pulse"
-              }
+              name={!last ? "pulse" : last.trusted ? "check" : "camera"}
             />
           </span>
           <div>
             <strong>
               {finishPrompt
                 ? "Today’s target reached. Nice work."
-                : lastLabel === "correct"
+                : last?.trusted
                   ? "Rep counted. Keep your pace."
-                  : lastLabel === "incorrect"
-                    ? "Let’s adjust that one."
-                    : lastLabel === "inconclusive"
-                      ? "Sent to your therapist for a closer look."
-                      : active
+                  : last
+                    ? "Rep counted, but tracking was unclear."
+                    : active
                         ? "You’re ready. Move at your pace."
                         : "One repetition at a time."}
             </strong>
@@ -766,27 +741,6 @@ export function LiveSession({
             {error}
           </p>
         )}
-        {last && last.evaluation.label !== "correct" && (
-          <div className="panel replay-panel" ref={replayPanel}>
-            <div className="section-heading">
-              <h3>Your last repetition</h3>
-              <span className={"badge " + last.evaluation.label}>
-                {last.evaluation.label === "inconclusive"
-                  ? "Awaiting review"
-                  : "Not counted"}
-              </span>
-            </div>
-            <PoseReplay frames={last.frames} videoUrl={last.url} />
-            <p className="replay-cue">{last.evaluation.feedback}</p>
-            <p className="muted">
-              {last.evaluation.label === "inconclusive"
-                ? "This rep counts once your therapist accepts it."
-                : "Watch the replay, then try the next rep when you are ready."}{" "}
-              {Math.round(last.evaluation.confidence * 100)}% confidence ·{" "}
-              {last.evaluation.model_version}
-            </p>
-          </div>
-        )}
         <div className="panel steps-panel">
           <ExerciseSteps steps={info.steps} />
         </div>
@@ -796,21 +750,15 @@ export function LiveSession({
             <span>Simulated keypoints, no camera required.</span>
             <button
               className="secondary"
-              onClick={() => void simulate("correct")}
+              onClick={() => void simulate("trusted")}
             >
               Good rep
             </button>
             <button
               className="secondary"
-              onClick={() => void simulate("incorrect")}
+              onClick={() => void simulate("unclear")}
             >
-              Needs adjustment
-            </button>
-            <button
-              className="secondary"
-              onClick={() => void simulate("inconclusive")}
-            >
-              Uncertain rep
+              Poorly tracked rep
             </button>
           </div>
         )}
@@ -821,7 +769,7 @@ export function LiveSession({
           <div className="session-count">
             {todayCount}
             <small> / {plan.daily_target}</small>
-            <span>accepted reps today</span>
+            <span>reps today</span>
           </div>
           <div
             className="progress-track"
@@ -839,7 +787,14 @@ export function LiveSession({
             />
           </div>
           <p>
-            This session: {accepted} accepted · {pending} waiting for review
+            This session: {done} reps · {unclear} unclear
+            {last && (
+              <>
+                <br />
+                Last rep: {Math.round(last.rom)}° range of motion
+                {last.trusted ? "" : " (unclear)"}
+              </>
+            )}
           </p>
           <div className="divider" />
           <h3>Make room to move</h3>

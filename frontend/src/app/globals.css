@@ -1351,7 +1351,7 @@ legend {
 /* Therapist: patients and plans */
 .patient-plans {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr));
   gap: var(--space-4);
   margin-bottom: var(--space-5);
 }
@@ -1371,6 +1371,106 @@ legend {
   padding: var(--space-3);
   border-radius: var(--radius);
   background: var(--surface-muted);
+}
+/* Therapist: range-of-motion chart and session detail (TrustPose) */
+.rom-chart {
+  margin: var(--space-4) 0 0;
+}
+.rom-chart figcaption {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+.rom-legend {
+  display: flex;
+  gap: var(--space-3);
+  color: var(--text);
+}
+.rom-legend i,
+.rom-tooltip i {
+  display: inline-block;
+  width: 14px;
+  height: 2px;
+  margin-right: 4px;
+  vertical-align: middle;
+}
+.rom-plot {
+  position: relative;
+}
+.rom-plot svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: none;
+}
+.rom-grid {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.rom-crosshair {
+  stroke: var(--text-muted);
+  stroke-width: 1;
+}
+.rom-axis {
+  fill: var(--text-muted);
+  font-size: 12px;
+}
+.rom-end {
+  fill: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+}
+.rom-tooltip {
+  position: absolute;
+  top: 0;
+  display: grid;
+  gap: 2px;
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.08);
+  font-size: var(--text-sm);
+  white-space: nowrap;
+  pointer-events: none;
+}
+.session-detail h3 {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--text-md);
+}
+.session-row {
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.session-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+}
+.rep-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.rep-chip {
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-muted);
+  color: var(--text);
+  font-size: var(--text-sm);
+}
+.rep-chip.unclear {
+  color: var(--text-muted);
+  background: var(--surface);
+  border: 1px dashed var(--border-input);
+  opacity: 0.7;
 }
 .prescription-form {
   display: grid;

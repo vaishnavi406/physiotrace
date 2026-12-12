@@ -6,6 +6,7 @@ import type { PoseFrame } from "./engine";
 import type { CustomExercise, exerciseInfo } from "./movement";
 import { PoseReplay } from "./pose-replay";
 import { demoPatient } from "./demo-data";
+import { RomProgress, SessionDetail } from "./rom-progress";
 import type { Overview, Prescription, Rep } from "./types";
 
 type Info = (item: Parameters<typeof exerciseInfo>[0]) => ReturnType<typeof exerciseInfo>;
@@ -14,11 +15,14 @@ export function PlansPage({
   therapistPatients,
   therapistPlans,
   info,
+  reps,
   children,
 }: {
   therapistPatients: NonNullable<Overview["patients"]>;
   therapistPlans: Prescription[];
   info: Info;
+  // Reps of the assigned patients, without frames.
+  reps: Rep[];
   // The prescription form, which keeps its save logic in PhysioApp.
   children: ReactNode;
 }) {
@@ -28,7 +32,7 @@ export function PlansPage({
       <div>
         <span className="eyebrow">The right plan for each person</span>
         <h1>Patients &amp; plans</h1>
-        <p>See what each patient is working on and prescribe what comes next.</p>
+        <p>See each patient’s range of motion and prescribe what comes next. Charts use Trusted reps only.</p>
       </div>
     </div>
     <div className="patient-plans">
@@ -64,6 +68,14 @@ export function PlansPage({
               ) : (
                 <p className="muted">No active plans. Prescribe one below.</p>
               )}
+              <RomProgress
+                reps={reps.filter((r) => r.patient_id === p.patient_id)}
+                name={(r) => info(r).name}
+              />
+              <SessionDetail
+                reps={reps.filter((r) => r.patient_id === p.patient_id)}
+                name={(r) => info(r).name}
+              />
             </article>
           );
         })

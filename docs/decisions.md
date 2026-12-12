@@ -125,3 +125,7 @@ Accounts that signed up with Google before the admin migration kept the default 
 ## 2026-11-08: deeper squat target (rules-1.2.0)
 
 The user asked for the squat target band on the movement gauge to sit lower. The band's top edge is the classifier's squat depth limit, so both move together: the knee angle at the bottom must now be 50 to 115 degrees (was 50 to 130). A 120 degree squat that counted under rules-1.1.0 is now incorrect with `range_of_motion`. Browser and backend share the constant, the version is `rules-1.2.0`, and the squat step text points patients at the band while still telling them never to go past what is comfortable. Still a prototype default that needs therapist validation; a per-prescription depth would be the next step if therapists need different targets.
+
+## 2026-12-12: TrustPose trust flags replace the verdict (Phase 7)
+
+The TrustPose study found the rule verdict unreliable (random forest on MediaPipe angles reached 61.5% balanced accuracy, DTW was at chance), while a rep joint's trusted-frame share from the detector predicted large ROM errors well (AUROC 0.776). So the app now shows range of motion and a Trusted/Unclear flag per rep instead of correct/incorrect. The detector runs in the browser (`trust.ts`, a copy of the research code) and only keypoints, ROM and trust flags reach the API. Therapist charts use Trusted reps only. The review queue and the clip upload are hidden behind code paths that still exist; clip upload is off by default (`CLIP_UPLOAD`). The classifier still runs so older data and tests keep working.

@@ -60,7 +60,7 @@ export function TodayPage({
       </div>
       <div className="stats-grid">
         <Stat
-          label="Today’s accepted reps"
+          label="Today’s reps"
           value={String(accepted)}
           suffix={"/ " + target}
           detail={
@@ -78,9 +78,9 @@ export function TodayPage({
           color="cream"
         />
         <Stat
-          label="Waiting for a closer look"
+          label="Unclear reps today"
           value={String(pending)}
-          detail="Your therapist reviews uncertain reps"
+          detail="Tracking was poor. Move so your whole body is visible."
           color="peach"
         />
       </div>
@@ -107,9 +107,7 @@ export function TodayPage({
             plans
               .map((plan) => {
                 const count = todayReps.filter(
-                  (r) =>
-                    r.prescription_id === plan.id &&
-                    r.label === "correct",
+                  (r) => r.prescription_id === plan.id,
                 ).length;
                 return {
                   plan,
