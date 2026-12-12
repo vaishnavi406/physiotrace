@@ -731,7 +731,13 @@ cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
 - **The 8° squat counted as Trusted** was a real REHAB24-6 rep (PM_029 rep 7,
   mostly one knee) measured correctly; the counter and the ROM report chose
   different knees. Details, ground-truth ROM table (`scripts/rep_rom_floor.py`)
-  and a proposed minimum-ROM rule are in `docs/decisions.md`; not applied yet.
+  and a proposed minimum-ROM rule are in `docs/decisions.md`.
+- **Both rules applied:** a rep's headline ROM and trust flag come from the side
+  that moved most, with both sides shown ("L 9° · R 35°") on the summary and in
+  the clinician's session detail. A movement must reach a minimum range to count
+  (squat 25°, shoulder abduction 40°), editable per prescription as "Minimum
+  range (°)" (`20261213040000_min_rom.sql`). Checked end to end with a 60°
+  minimum: shallower squats were not counted and the patient saw why.
 
 ## Exceptions to the original team's rules
 

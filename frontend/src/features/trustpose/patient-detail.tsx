@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
 import { EXERCISES } from "@/features/physio/engine";
 import { localDay } from "@/features/physio/day";
+import { minRomFor } from "@/features/physio/rep-rules";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
 import { ExerciseForm, type ExerciseFields } from "./exercise-form";
@@ -53,6 +54,7 @@ export function PatientDetail({ patientId }: { patientId: string }) {
           instructions: fields.instructions,
           starts_on: fields.starts_on,
           ends_on: fields.ends_on,
+          min_rom: fields.min_rom,
         }),
       "Exercise updated.",
     );
@@ -95,7 +97,8 @@ export function PatientDetail({ patientId }: { patientId: string }) {
                     <span>
                       <strong>{EXERCISES[plan.exercise].name}</strong>
                       <span className="muted">
-                        {plan.daily_target} reps a day · {plan.starts_on} to {plan.ends_on}
+                        {plan.daily_target} reps a day · counts from {minRomFor(plan.exercise, plan.min_rom)}° ·{" "}
+                        {plan.starts_on} to {plan.ends_on}
                         {plan.ends_on < today && " · ended"}
                         {plan.instructions && <> · {plan.instructions}</>}
                       </span>

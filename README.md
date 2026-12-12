@@ -22,9 +22,10 @@ Built on PhysioTrace (MIT).
   body is visible and the room is well lit." After
   Finish they see a summary of every rep.
 - **Clinicians** sign up, add patients by the email the patient signed up with,
-  assign and edit exercises (bodyweight squat, standing shoulder abduction),
-  and see each patient's ROM chart and recent sessions with "Data trust: n of m
-  reps".
+  assign and edit exercises (bodyweight squat, standing shoulder abduction)
+  with an optional minimum range a movement must reach to count, and see each
+  patient's ROM chart and recent sessions with "Data trust: n of m reps" and
+  both sides of every rep ("L 9° · R 35°").
 - **Privacy:** video never leaves the patient's device. MediaPipe runs in the
   browser, and the TrustPose detector scores each rep there too. The API
   receives only keypoints, ROM and trust flags. Patients agree to this at sign-up

@@ -597,3 +597,30 @@ select:disabled {
   background: var(--surface-muted);
   color: var(--muted);
 }
+/* Both sides of a rep: "L 9° · R 35°", each with its own trust icon. */
+.sides {
+  font-size: 14px;
+  white-space: nowrap;
+}
+.sides abbr {
+  font-weight: 600;
+  text-decoration: none;
+}
+.side svg {
+  vertical-align: -2px;
+}
+.side-trusted svg {
+  color: var(--trusted-fg);
+}
+.side-unclear svg {
+  color: var(--unclear-fg);
+}
+.rep-chip .sides {
+  display: block;
+  color: var(--text);
+}
+.not-counted {
+  color: var(--muted);
+  font-size: 14px;
+  margin: 0;
+}

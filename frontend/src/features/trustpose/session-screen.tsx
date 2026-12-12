@@ -20,6 +20,7 @@ import {
 } from "@/features/physio/engine";
 import { createPoseLandmarker } from "@/features/physio/pose-model";
 import { setupPrompt } from "@/features/physio/setup-prompt";
+import { countingRom, countsAsRep, minRomFor } from "@/features/physio/rep-rules";
 import { repTrust, type RepTrust } from "@/features/physio/trust";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
@@ -30,7 +31,9 @@ const READY_HOLD_MS = 2000;
 const ERROR_PAUSE_MS = 3000;
 export const UNCLEAR_HINT = UNCLEAR_REASON;
 
-type SessionInfo = { session: { id: string; ended_at: string | null; exercise: Exercise } };
+type SessionInfo = {
+  session: { id: string; ended_at: string | null; exercise: Exercise; prescription: { min_rom: number | null } | null };
+};
 
 export function cameraErrorMessage(error: unknown): string {
   const name = error instanceof Error ? error.name : "";
@@ -49,22 +52,24 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
   const api = useApi();
   const router = useRouter();
   const [exercise, setExercise] = useState<Exercise | null>(null);
+  const [minRom, setMinRom] = useState<number | null>(null);
   const [error, setError] = useState("");
   useEffect(() => {
     api<SessionInfo>("/sessions/" + sessionId).then(
-      ({ session }) =>
-        session.ended_at
-          ? router.replace("/patient/summary/" + sessionId)
-          : setExercise(session.exercise),
+      ({ session }) => {
+        if (session.ended_at) return router.replace("/patient/summary/" + sessionId);
+        setMinRom(minRomFor(session.exercise, session.prescription?.min_rom));
+        setExercise(session.exercise);
+      },
       (e) => setError(e instanceof Error ? e.message : "This session could not be loaded."),
     );
   }, [api, router, sessionId]);
   if (error) return <p className="alert" role="alert">{error}</p>;
   if (!exercise) return <p className="muted" role="status">Loading your session…</p>;
-  return <Tracker sessionId={sessionId} exercise={exercise} />;
+  return <Tracker sessionId={sessionId} exercise={exercise} minRom={minRom ?? minRomFor(exercise)} />;
 }
 
-function Tracker({ sessionId, exercise }: { sessionId: string; exercise: Exercise }) {
+function Tracker({ sessionId, exercise, minRom }: { sessionId: string; exercise: Exercise; minRom: number }) {
   const api = useApi();
   const router = useRouter();
   const spec = SPECS[exercise];
@@ -95,6 +100,8 @@ function Tracker({ sessionId, exercise }: { sessionId: string; exercise: Exercis
   const [holdLeft, setHoldLeft] = useState<number | null>(null);
   const [count, setCount] = useState(0);
   const [last, setLast] = useState<RepTrust | null>(null);
+  // A movement below the prescribed minimum range: not counted, not saved.
+  const [tooSmall, setTooSmall] = useState<number | null>(null);
   const [error, setError] = useState("");
 
   const stopCamera = () => {
@@ -117,12 +124,17 @@ function Tracker({ sessionId, exercise }: { sessionId: string; exercise: Exercis
     };
   }, []);
 
-  // One finished rep: score it in the browser, then save keypoints and trust.
+  // One finished rep: score it in the browser, check the minimum range, then save
+  // keypoints and trust.
   const saveRep = async (frames: PoseFrame[]) => {
     if (saving.current) return;
     saving.current = true;
     try {
       const trust = repTrust(frames, spec);
+      if (!countsAsRep(exercise, trust.joints, minRom)) {
+        if (mounted.current) setTooSmall(Math.round(countingRom(exercise, trust.joints)));
+        return;
+      }
       await api("/sessions/" + sessionId + "/reps", "POST", {
         client_rep_id: crypto.randomUUID(),
         frames,
@@ -130,6 +142,7 @@ function Tracker({ sessionId, exercise }: { sessionId: string; exercise: Exercis
       });
       if (!mounted.current) return;
       setLast(trust);
+      setTooSmall(null);
       setCount((n) => n + 1);
       setError("");
     } catch (e) {
@@ -332,6 +345,11 @@ function Tracker({ sessionId, exercise }: { sessionId: string; exercise: Exercis
           {last && !last.trusted && (
             <p className="hint" role="status">
               <Icon name="alert" size={18} /> {UNCLEAR_HINT}
+            </p>
+          )}
+          {tooSmall !== null && (
+            <p className="not-counted" role="status">
+              Last movement reached {tooSmall}°, below the {minRom}° needed to count as a rep.
             </p>
           )}
           {error && <p className="alert" role="alert">{error}</p>}

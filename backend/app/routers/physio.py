@@ -17,7 +17,7 @@ from app.physio import PoseFrame
 
 router = APIRouter(prefix="/physio", tags=["physio"])
 # Rep summaries never include the keypoints.
-REP_FIELDS = "id,session_id,prescription_id,patient_id,exercise,exercise_day,created_at,rom,trusted,trusted_share"
+REP_FIELDS = "id,session_id,prescription_id,patient_id,exercise,exercise_day,created_at,rom,trusted,trusted_share,joint_trust"
 PROFILE_FIELDS = "id,display_name,email,role"
 # The eight joints the TrustPose detector scores (research/mapping.py).
 JOINT_NAMES = Literal["left_elbow", "left_shoulder", "left_hip", "left_knee",
@@ -124,6 +124,7 @@ class PrescriptionInput(BaseModel):
     instructions: str = Field(default="", max_length=2000)
     starts_on: date
     ends_on: date
+    min_rom: int | None = Field(default=None, ge=0, le=180)  # degrees; None = exercise default
 
     @model_validator(mode="after")
     def dates(self) -> "PrescriptionInput":
@@ -136,6 +137,7 @@ class PrescriptionEdit(BaseModel):
     instructions: str | None = Field(default=None, max_length=2000)
     starts_on: date | None = None
     ends_on: date | None = None
+    min_rom: int | None = Field(default=None, ge=0, le=180)  # an explicit null resets to the default
 
 
 # ---------- Patient ----------
@@ -179,7 +181,8 @@ async def start_session(data: SessionInput, ctx: Context) -> object:
 async def session_summary(session_id: UUID, ctx: Context) -> dict:
     """Summary: the session, its exercise and its reps (without keypoints)."""
     await ctx.profile()
-    rows = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}&select=*")
+    rows = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}"
+                                 "&select=*,prescription:exercise_prescriptions(min_rom)")
     if not rows:
         raise HTTPException(404, "Session not found.")
     reps = await ctx.call("GET", f"/rest/v1/exercise_reps?session_id=eq.{session_id}"
@@ -265,7 +268,8 @@ async def prescribe(data: PrescriptionInput, ctx: Context) -> object:
 @router.patch("/prescriptions/{prescription_id}")
 async def edit_prescription(prescription_id: UUID, data: PrescriptionEdit, ctx: Context) -> object:
     await ctx.profile("clinician")
-    changes = data.model_dump(mode="json", exclude_none=True)
+    changes = {key: value for key, value in data.model_dump(mode="json", exclude_unset=True).items()
+               if value is not None or key == "min_rom"}
     if not changes:
         raise HTTPException(422, "Change at least one field.")
     rows = await ctx.call("GET", f"/rest/v1/exercise_prescriptions?id=eq.{prescription_id}"

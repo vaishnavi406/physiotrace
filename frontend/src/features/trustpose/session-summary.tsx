@@ -5,12 +5,14 @@ import { useEffect, useState } from "react";
 import { EXERCISES, type Exercise } from "@/features/physio/engine";
 import { useApi } from "./api";
 import { summarize, UNCLEAR_REASON } from "./summary";
+import { SidesLine } from "./sides-line";
 import { TrustBadge } from "./trust-badge";
 import type { Rep } from "./types";
 
 type Data = { session: { exercise: Exercise }; reps: Rep[] };
 
-// Summary after Finish: reps done, ROM per rep, and how many were Unclear.
+// Summary after Finish: reps done, ROM per rep (the side that moved most, plus
+// both sides), and how many were Unclear.
 export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
   const api = useApi();
   const [data, setData] = useState<Data | null>(null);
@@ -51,6 +53,7 @@ export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
               <th scope="col">Rep</th>
               <th scope="col">Range of motion</th>
               <th scope="col">Data trust</th>
+              <th scope="col">Each side</th>
             </tr>
           </thead>
           <tbody>
@@ -60,6 +63,9 @@ export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
                 <td>{summary.roms[i] === null ? "–" : summary.roms[i] + "°"}</td>
                 <td>
                   <TrustBadge trusted={rep.trusted === true} />
+                </td>
+                <td>
+                  <SidesLine exercise={data.session.exercise} joints={rep.joint_trust} />
                 </td>
               </tr>
             ))}

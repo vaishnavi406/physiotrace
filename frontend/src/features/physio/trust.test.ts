@@ -63,9 +63,15 @@ test("rep ROM and trust flags match Python", () => {
     assert.equal(trust.joints[joint].trusted_share, expected.trusted_share, joint);
     assert.equal(trust.joints[joint].trusted, expected.trusted_share >= TRUSTED_SHARE, joint);
   }
-  // The left leg is lost, so the squat uses the right knee and is Trusted.
-  assert.equal(trust.rom, trust.joints.right_knee.rom);
-  assert.equal(trust.trusted, true);
-  // Shoulder abduction needs both shoulders; both are tracked here.
-  assert.equal(repTrust(fixture.frames, SPECS.shoulder_abduction).trusted, true);
+  // The headline is the side that moved most, with that side's trust flag. Here
+  // the lost left leg shows a large false range with no trusted frames, so the
+  // rep is Unclear and stays out of the progress chart.
+  assert.ok(trust.joints.left_knee.rom > trust.joints.right_knee.rom);
+  assert.equal(trust.rom, trust.joints.left_knee.rom);
+  assert.equal(trust.trusted_share, trust.joints.left_knee.trusted_share);
+  assert.equal(trust.trusted, false);
+  // Shoulder abduction: the right shoulder moved a little more; it is tracked.
+  const shoulder = repTrust(fixture.frames, SPECS.shoulder_abduction);
+  assert.equal(shoulder.rom, shoulder.joints.right_shoulder.rom);
+  assert.equal(shoulder.trusted, true);
 });

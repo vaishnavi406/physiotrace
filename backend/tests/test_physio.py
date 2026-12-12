@@ -211,6 +211,8 @@ def test_session_summary_lists_reps_without_keypoints() -> None:
     data = db.client().get(f"/physio/sessions/{uuid4()}").json()
     assert data["reps"][0]["trusted"] is False
     assert data["session"]["exercise"] == "squat"  # kept when the prescription is deleted
+    assert "joint_trust" in db.paths("exercise_reps?")[0]  # both sides for the "L · R" line
+    assert "min_rom" in db.paths("exercise_sessions?")[0]  # the session applies the minimum range
     assert "frames" not in db.paths("exercise_reps?")[0]
     assert FakeDb("patient").client().get(f"/physio/sessions/{uuid4()}").status_code == 404
 
@@ -267,6 +269,27 @@ def test_prescribe_and_edit_exercises() -> None:
     assert edited.status_code == 200 and db.calls[-1][2] == {"daily_target": 12}
     assert client.patch(f"/physio/prescriptions/{uuid4()}", json={"ends_on": "2026-11-01"}).status_code == 422
     assert client.patch(f"/physio/prescriptions/{uuid4()}", json={}).status_code == 422
+
+
+def test_minimum_range_is_optional_per_prescription() -> None:
+    db = FakeDb("clinician", {
+        "/rest/v1/exercise_prescriptions?id=eq.": lambda body: [{"starts_on": "2026-12-01", "ends_on": "2026-12-31"}]
+        if body is None else [{"id": "e1", **body}],
+        "/rest/v1/exercise_prescriptions": lambda body: [{"id": "e1", **body}],
+    })
+    client = db.client()
+    plan = {"patient_id": str(uuid4()), "exercise": "squat", "daily_target": 10,
+            "starts_on": "2026-12-01", "ends_on": "2026-12-31"}
+    assert client.post("/physio/prescriptions", json=plan).json()["min_rom"] is None  # exercise default
+    assert client.post("/physio/prescriptions", json={**plan, "min_rom": 15}).json()["min_rom"] == 15
+    assert client.post("/physio/prescriptions", json={**plan, "min_rom": 181}).status_code == 422
+    assert client.post("/physio/prescriptions", json={**plan, "min_rom": -1}).status_code == 422
+    client.patch(f"/physio/prescriptions/{uuid4()}", json={"min_rom": 12})
+    assert db.calls[-1][2] == {"min_rom": 12}
+    # An explicit null resets to the default; other fields still ignore null.
+    client.patch(f"/physio/prescriptions/{uuid4()}", json={"min_rom": None, "daily_target": None})
+    assert db.calls[-1][2] == {"min_rom": None}
+    assert client.patch(f"/physio/prescriptions/{uuid4()}", json={"daily_target": None}).status_code == 422
 
 
 def test_editing_someone_elses_exercise_is_not_found() -> None:

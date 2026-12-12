@@ -19,7 +19,7 @@ After `20261213010000_trustpose_cleanup.sql` the tables are:
 |---|---|
 | `care_profiles` | Name, email, role (`patient` or `clinician`), consent time |
 | `care_assignments` | Which clinician sees which patient |
-| `exercise_prescriptions` | Exercises a clinician assigned |
+| `exercise_prescriptions` | Exercises a clinician assigned, with an optional minimum range to count a rep |
 | `exercise_sessions` | One row per session |
 | `exercise_reps` | Keypoints, ROM and trust flags per rep |
 

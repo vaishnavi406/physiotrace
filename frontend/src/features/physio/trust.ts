@@ -225,22 +225,20 @@ export function repTrust(frames: PoseFrame[], spec: MovementSpec): RepTrust {
     const custom = sampled.map((f) => customAngle(spec, f, aspect));
     return { rom: range(custom), trusted_share: share, trusted: share >= TRUSTED_SHARE, joints };
   }
-  const names = used as JointName[];
+  // The headline is the side that moved most, with that side's own trust flag,
+  // so a one-sided rep is not reported as the still side's few degrees. A lost
+  // limb can show a large false range; it is then flagged Unclear, which keeps
+  // it out of the progress chart. Both sides stay in `joints`.
+  const [left, right] = used as JointName[];
   const picked =
-    spec.combine === "mean"
-      ? names
-      : spec.combine === "left"
-        ? [names[0]]
-        : spec.combine === "right"
-          ? [names[1]]
-          : [names.reduce((a, b) => (joints[b].trusted_share > joints[a].trusted_share ? b : a))];
-  const share = mean(picked.map((name) => joints[name].trusted_share));
-  return {
-    rom: mean(picked.map((name) => joints[name].rom)),
-    trusted_share: share,
-    trusted: picked.every((name) => joints[name].trusted),
-    joints,
-  };
+    spec.combine === "left"
+      ? left
+      : spec.combine === "right"
+        ? right
+        : joints[right].rom > joints[left].rom
+          ? right
+          : left;
+  return { ...joints[picked], joints };
 }
 
 function customAngle(spec: MovementSpec, frame: PoseFrame, aspect: number): number {

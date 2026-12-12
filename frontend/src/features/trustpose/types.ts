@@ -1,4 +1,5 @@
 import type { Exercise } from "@/features/physio/engine";
+import type { JointName, JointTrust } from "@/features/physio/trust";
 
 export type Role = "patient" | "clinician";
 export type Profile = { id: string; display_name: string; email: string | null; role: Role };
@@ -11,6 +12,7 @@ export type Prescription = {
   instructions: string;
   starts_on: string;
   ends_on: string;
+  min_rom: number | null; // degrees a movement must reach to count; null = exercise default
 };
 // One rep as the API returns it: no keypoints, only the measurement and trust flag.
 export type Rep = {
@@ -24,4 +26,5 @@ export type Rep = {
   rom: number | null;
   trusted: boolean | null;
   trusted_share: number | null;
+  joint_trust: Partial<Record<JointName, JointTrust>> | null; // every joint's ROM and trust flag
 };

@@ -4,6 +4,7 @@
 // Trusted reps only, and the recent sessions with Unclear reps greyed out.
 import { useState } from "react";
 import { Icon } from "@/features/ui/icons";
+import { SidesLine } from "./sides-line";
 import { isTrusted } from "./summary";
 import type { Rep } from "./types";
 
@@ -202,6 +203,7 @@ export function SessionDetail({ reps, name, limit = 5 }: { reps: Rep[]; name: Na
                   >
                     {typeof rep.rom === "number" ? Math.round(rep.rom) + "°" : "no ROM"}
                     {!isTrusted(rep) && " · Unclear"}
+                    <SidesLine exercise={rep.exercise} joints={rep.joint_trust} />
                   </li>
                 ))}
             </ul>

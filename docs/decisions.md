@@ -142,7 +142,7 @@ The app now keeps at most 0.5 s of standing still before a rep (was 3 s, which o
 
 `npm audit` reported seven Next.js advisories for versions up to 16.4.4. Upgraded to 16.4.6, the newest patch release on the same 16.4 line; `npm audit` now reports no vulnerabilities.
 
-## 2026-12-13: The 8° squat counted as Trusted (investigation; proposal not applied)
+## 2026-12-13: The 8° squat counted as Trusted (investigation; both rules applied, see the next entry)
 
 **What happened.** During the end-to-end check, the test video included REHAB24-6 recording PM_029 (camera 17) cropped so the feet touch the bottom edge. One rep was saved as 8°, Trusted. A rerun with a temporary account stored the keypoints, and the rep was matched to the ground truth by its knee-angle curve. It is REHAB24-6 rep 7 of PM_029, labelled incorrect: the subject bends mainly the right knee and keeps the left leg almost straight. The right knee bottoms out at about 133°.
 
@@ -168,6 +168,19 @@ Three reruns reported 35° (right knee); the first run reported 8° (left knee).
 
 In 2D one knee of a correct squat can show almost no range (hidden or foreshortened), while the larger side always moves at least 28°. So a minimum ROM that keeps every correct squat cannot block rep 7 (its larger side is 36°); its "8°" came from reporting the straight leg, not from a tiny movement.
 
-**Proposal (needs approval):**
+**Proposal** (approved and applied with changes; see the next entry):
 1. Count a rep only if it reaches a per-exercise minimum ROM, measured on the side that moved most: squat 25° (below the 28° of every correct REHAB24-6 squat), shoulder abduction 40° on the mean of both shoulders as the app measures it (below the 45° of every correct one; REHAB24-6 raises one arm, so for two arms this floor is cautious). This blocks small dips and wobble, not shallow real attempts.
 2. Report a squat rep's ROM and trust from the knee with the larger range, so a one-sided squat is not shown as 8°. This changes which joint's existing values are reported, not the detector or its threshold.
+
+## 2026-12-13: Headline ROM from the side that moved most; minimum ROM to count a rep (applied)
+
+Both app rules from the investigation above are applied. The detector and its thresholds are unchanged.
+
+**1. Headline ROM and trust.** A rep's ROM and its Trusted/Unclear flag now come from the knee (squat) or shoulder (shoulder abduction) whose range was larger (`repTrust` in `frontend/src/features/physio/trust.ts`). The summary and the clinician's session detail also show both sides in one line, for example "L 9° · R 35°", each with its own trust flag (icon and screen-reader label). The API now returns each rep's stored `joint_trust` for this.
+
+Trade-off: a limb that is lost or poorly lit can show a large false range. It then becomes the headline and the rep is Unclear, so it stays out of the progress chart. In the end-to-end check with the dim-light REHAB24-6 clip, 5 of 6 reps were Unclear under this rule (1 of 7 under the old rule, which picked the side with the higher trusted-frame share). This errs on the side of hiding doubtful reps rather than showing fake progress.
+
+**2. Minimum ROM to count a rep.** A movement counts as a rep only if it reaches the minimum range; otherwise it is neither counted nor saved, and the patient sees "Last movement reached N°, below the M° needed to count as a rep." Defaults: squat 25° on the knee that moved most; shoulder abduction 40° on the mean of both shoulders (`frontend/src/features/physio/rep-rules.ts`). The clinician sets it per prescription in the assign/edit form ("Minimum range (°)", prefilled with the default; an empty box means the default). Stored as `exercise_prescriptions.min_rom` (migration `20261213040000_min_rom.sql`).
+
+Why the clinician can change it: the defaults come from REHAB24-6, whose subjects are healthy. Real patients early in recovery may have a much smaller range, and the default must not stop their real reps from counting, so the clinician must be able to lower it.
+
