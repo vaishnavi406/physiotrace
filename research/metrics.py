@@ -33,7 +33,12 @@ def auroc(score, bad):
 
 
 def bootstrap_auroc(score, bad, subject, repeats=1000, seed=0):
-    """95% interval for the AUROC, redrawing whole subjects with replacement."""
+    """95% interval for the AUROC, redrawing whole subjects with replacement.
+
+    Each draw picks as many subjects as there are, with replacement, and counts
+    every frame of a subject drawn k times k times. Frames are never drawn one
+    by one, so frames of the same person can't make the interval look too sure.
+    """
     _, position = _score_groups(score)
     subjects, which = np.unique(subject, return_inverse=True)
     bad = np.asarray(bad, bool)
@@ -81,6 +86,7 @@ def cutoff_result(visibility, error, bad, cutoff):
     return {
         "kept": float(kept.mean()),
         "bad_caught": float((bad & ~kept).sum() / total_bad) if total_bad else np.nan,
+        "bad_kept": float((bad & kept).sum() / total_bad) if total_bad else np.nan,
         "mean_error_kept": float(error[kept].mean()) if kept.any() else np.nan,
         "bad_share_kept": float(bad[kept].mean()) if kept.any() else np.nan,
     }
@@ -88,3 +94,56 @@ def cutoff_result(visibility, error, bad, cutoff):
 
 def spearman(a, b):
     return float(spearmanr(a, b).statistic)
+
+
+def _curve_scores(bad, good, error_sums, coverage):
+    """AUROC, risk-coverage area and recall at a coverage, from per-score-group
+    counts (lowest score first): bad and good frames, and summed error."""
+    counts = bad + good
+    kept = np.cumsum(counts)
+    total = kept[-1]
+    share = kept / total
+    risk = np.cumsum(error_sums) / np.maximum(kept, TINY_COUNT)
+    share_axis = np.r_[0.0, share]
+    risk_axis = np.r_[risk[0], risk]
+    area = float(np.sum(np.diff(share_axis) * (risk_axis[1:] + risk_axis[:-1]) / 2))
+    # Keep whole score groups while the kept share stays within the coverage.
+    last = np.searchsorted(share, coverage + 1e-12, side="right")
+    removed_bad = bad[last:].sum()
+    recall = float(removed_bad / bad.sum()) if bad.sum() else np.nan
+    return _auroc_from_counts(bad, good), area, recall
+
+
+TINY_COUNT = 1e-12
+
+
+def detector_scores(score, bad, error, subject, coverage=0.8, repeats=1000, seed=0):
+    """AUROC, risk-coverage area and bad-frame recall when keeping `coverage` of
+    the frames (lowest scores kept), each with a 95% interval from a bootstrap
+    over whole subjects. Frames with the same score are kept or removed together.
+    """
+    _, position = _score_groups(score)
+    subjects, which = np.unique(subject, return_inverse=True)
+    bad = np.asarray(bad, bool)
+    groups, people = position.max() + 1, len(subjects)
+    cell = position * people + which
+    size = groups * people
+
+    def table(weights):
+        return np.bincount(cell, weights=weights, minlength=size).reshape(groups, people)
+
+    bad_counts, good_counts, error_sums = table(bad), table(~bad), table(error)
+    ones = np.ones(people)
+    point = _curve_scores(bad_counts @ ones, good_counts @ ones, error_sums @ ones, coverage)
+    rng = np.random.default_rng(seed)
+    draws = []
+    for _ in range(repeats):
+        times = np.bincount(rng.integers(people, size=people), minlength=people).astype(float)
+        draws.append(_curve_scores(bad_counts @ times, good_counts @ times,
+                                   error_sums @ times, coverage))
+    low, high = np.nanpercentile(np.array(draws), [2.5, 97.5], axis=0)
+    names = ("auroc", "aurc", "recall")
+    result = {name: float(value) for name, value in zip(names, point)}
+    for index, name in enumerate(names):
+        result[f"{name}_low"], result[f"{name}_high"] = float(low[index]), float(high[index])
+    return result

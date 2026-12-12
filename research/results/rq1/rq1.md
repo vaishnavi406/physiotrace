@@ -51,69 +51,71 @@ median. **raw** removes nothing.
 
 A frame is kept if its visibility is at least the cutoff. Cutoff 0 keeps
 everything. Bad caught: share of all bad frames that the cutoff removes.
+Bad frames kept: share of all bad frames that get through (100% - bad caught).
+Bad among kept: share of the kept frames that are bad.
 
-| Frames | Error | Camera | Cutoff | Kept | Bad caught | Mean error kept | Bad among kept |
-|---|---|---|---|---|---|---|---|
-| all | main | both | 0.0 | 100.0% | 0.0% | 7.14° | 17.4% |
-| all | main | both | 0.3 | 87.2% | 25.8% | 6.01° | 14.8% |
-| all | main | both | 0.5 | 83.6% | 29.6% | 5.93° | 14.7% |
-| all | main | both | 0.7 | 80.0% | 35.7% | 5.74° | 14.0% |
-| all | main | both | 0.9 | 68.0% | 49.7% | 5.49° | 12.9% |
-| all | main | c17 | 0.0 | 100.0% | 0.0% | 6.14° | 16.2% |
-| all | main | c17 | 0.3 | 92.1% | 18.8% | 5.58° | 14.3% |
-| all | main | c17 | 0.5 | 89.8% | 22.3% | 5.47° | 14.0% |
-| all | main | c17 | 0.7 | 86.4% | 28.6% | 5.30° | 13.4% |
-| all | main | c17 | 0.9 | 75.6% | 43.9% | 5.04° | 12.0% |
-| all | main | c18 | 0.0 | 100.0% | 0.0% | 8.16° | 18.7% |
-| all | main | c18 | 0.3 | 82.1% | 32.1% | 6.50° | 15.4% |
-| all | main | c18 | 0.5 | 77.2% | 36.0% | 6.47° | 15.4% |
-| all | main | c18 | 0.7 | 73.5% | 41.9% | 6.27° | 14.7% |
-| all | main | c18 | 0.9 | 60.3% | 54.8% | 6.06° | 14.0% |
-| all | per-video bias | both | 0.0 | 100.0% | 0.0% | 5.81° | 12.8% |
-| all | per-video bias | both | 0.3 | 87.2% | 29.5% | 4.72° | 10.4% |
-| all | per-video bias | both | 0.5 | 83.6% | 33.4% | 4.67° | 10.2% |
-| all | per-video bias | both | 0.7 | 80.0% | 39.1% | 4.51° | 9.8% |
-| all | per-video bias | both | 0.9 | 68.0% | 53.2% | 4.25° | 8.8% |
-| all | per-video bias | c17 | 0.0 | 100.0% | 0.0% | 4.89° | 11.6% |
-| all | per-video bias | c17 | 0.3 | 92.1% | 20.6% | 4.40° | 10.0% |
-| all | per-video bias | c17 | 0.5 | 89.8% | 24.1% | 4.32° | 9.8% |
-| all | per-video bias | c17 | 0.7 | 86.4% | 30.3% | 4.16° | 9.4% |
-| all | per-video bias | c17 | 0.9 | 75.6% | 45.6% | 3.92° | 8.4% |
-| all | per-video bias | c18 | 0.0 | 100.0% | 0.0% | 6.74° | 14.1% |
-| all | per-video bias | c18 | 0.3 | 82.1% | 37.0% | 5.10° | 10.8% |
-| all | per-video bias | c18 | 0.5 | 77.2% | 41.1% | 5.08° | 10.7% |
-| all | per-video bias | c18 | 0.7 | 73.5% | 46.4% | 4.91° | 10.2% |
-| all | per-video bias | c18 | 0.9 | 60.3% | 59.6% | 4.67° | 9.4% |
-| without wrong-person frames | main | both | 0.0 | 100.0% | 0.0% | 7.14° | 17.4% |
-| without wrong-person frames | main | both | 0.3 | 87.2% | 25.8% | 6.00° | 14.8% |
-| without wrong-person frames | main | both | 0.5 | 83.6% | 29.6% | 5.93° | 14.7% |
-| without wrong-person frames | main | both | 0.7 | 80.0% | 35.7% | 5.74° | 14.0% |
-| without wrong-person frames | main | both | 0.9 | 68.0% | 49.7% | 5.49° | 12.9% |
-| without wrong-person frames | main | c17 | 0.0 | 100.0% | 0.0% | 6.14° | 16.2% |
-| without wrong-person frames | main | c17 | 0.3 | 92.1% | 18.8% | 5.58° | 14.3% |
-| without wrong-person frames | main | c17 | 0.5 | 89.8% | 22.3% | 5.47° | 14.0% |
-| without wrong-person frames | main | c17 | 0.7 | 86.4% | 28.6% | 5.30° | 13.4% |
-| without wrong-person frames | main | c17 | 0.9 | 75.6% | 43.9% | 5.04° | 12.0% |
-| without wrong-person frames | main | c18 | 0.0 | 100.0% | 0.0% | 8.16° | 18.7% |
-| without wrong-person frames | main | c18 | 0.3 | 82.1% | 32.1% | 6.49° | 15.4% |
-| without wrong-person frames | main | c18 | 0.5 | 77.2% | 36.1% | 6.47° | 15.4% |
-| without wrong-person frames | main | c18 | 0.7 | 73.4% | 41.9% | 6.27° | 14.7% |
-| without wrong-person frames | main | c18 | 0.9 | 60.3% | 54.8% | 6.06° | 14.0% |
-| without wrong-person frames | per-video bias | both | 0.0 | 100.0% | 0.0% | 5.81° | 12.8% |
-| without wrong-person frames | per-video bias | both | 0.3 | 87.2% | 29.5% | 4.72° | 10.4% |
-| without wrong-person frames | per-video bias | both | 0.5 | 83.6% | 33.4% | 4.66° | 10.2% |
-| without wrong-person frames | per-video bias | both | 0.7 | 80.0% | 39.1% | 4.51° | 9.8% |
-| without wrong-person frames | per-video bias | both | 0.9 | 68.0% | 53.2% | 4.25° | 8.8% |
-| without wrong-person frames | per-video bias | c17 | 0.0 | 100.0% | 0.0% | 4.89° | 11.6% |
-| without wrong-person frames | per-video bias | c17 | 0.3 | 92.1% | 20.6% | 4.40° | 10.0% |
-| without wrong-person frames | per-video bias | c17 | 0.5 | 89.8% | 24.1% | 4.32° | 9.8% |
-| without wrong-person frames | per-video bias | c17 | 0.7 | 86.4% | 30.3% | 4.16° | 9.4% |
-| without wrong-person frames | per-video bias | c17 | 0.9 | 75.6% | 45.6% | 3.92° | 8.4% |
-| without wrong-person frames | per-video bias | c18 | 0.0 | 100.0% | 0.0% | 6.74° | 14.0% |
-| without wrong-person frames | per-video bias | c18 | 0.3 | 82.1% | 37.0% | 5.09° | 10.8% |
-| without wrong-person frames | per-video bias | c18 | 0.5 | 77.2% | 41.2% | 5.07° | 10.7% |
-| without wrong-person frames | per-video bias | c18 | 0.7 | 73.4% | 46.5% | 4.91° | 10.2% |
-| without wrong-person frames | per-video bias | c18 | 0.9 | 60.3% | 59.6% | 4.67° | 9.4% |
+| Frames | Error | Camera | Cutoff | Kept | Bad caught | Bad frames kept | Mean error kept | Bad among kept |
+|---|---|---|---|---|---|---|---|---|
+| all | main | both | 0.0 | 100.0% | 0.0% | 100.0% | 7.14° | 17.4% |
+| all | main | both | 0.3 | 87.2% | 25.8% | 74.2% | 6.01° | 14.8% |
+| all | main | both | 0.5 | 83.6% | 29.6% | 70.4% | 5.93° | 14.7% |
+| all | main | both | 0.7 | 80.0% | 35.7% | 64.3% | 5.74° | 14.0% |
+| all | main | both | 0.9 | 68.0% | 49.7% | 50.3% | 5.49° | 12.9% |
+| all | main | c17 | 0.0 | 100.0% | 0.0% | 100.0% | 6.14° | 16.2% |
+| all | main | c17 | 0.3 | 92.1% | 18.8% | 81.2% | 5.58° | 14.3% |
+| all | main | c17 | 0.5 | 89.8% | 22.3% | 77.7% | 5.47° | 14.0% |
+| all | main | c17 | 0.7 | 86.4% | 28.6% | 71.4% | 5.30° | 13.4% |
+| all | main | c17 | 0.9 | 75.6% | 43.9% | 56.1% | 5.04° | 12.0% |
+| all | main | c18 | 0.0 | 100.0% | 0.0% | 100.0% | 8.16° | 18.7% |
+| all | main | c18 | 0.3 | 82.1% | 32.1% | 67.9% | 6.50° | 15.4% |
+| all | main | c18 | 0.5 | 77.2% | 36.0% | 64.0% | 6.47° | 15.4% |
+| all | main | c18 | 0.7 | 73.5% | 41.9% | 58.1% | 6.27° | 14.7% |
+| all | main | c18 | 0.9 | 60.3% | 54.8% | 45.2% | 6.06° | 14.0% |
+| all | per-video bias | both | 0.0 | 100.0% | 0.0% | 100.0% | 5.81° | 12.8% |
+| all | per-video bias | both | 0.3 | 87.2% | 29.5% | 70.5% | 4.72° | 10.4% |
+| all | per-video bias | both | 0.5 | 83.6% | 33.4% | 66.6% | 4.67° | 10.2% |
+| all | per-video bias | both | 0.7 | 80.0% | 39.1% | 60.9% | 4.51° | 9.8% |
+| all | per-video bias | both | 0.9 | 68.0% | 53.2% | 46.8% | 4.25° | 8.8% |
+| all | per-video bias | c17 | 0.0 | 100.0% | 0.0% | 100.0% | 4.89° | 11.6% |
+| all | per-video bias | c17 | 0.3 | 92.1% | 20.6% | 79.4% | 4.40° | 10.0% |
+| all | per-video bias | c17 | 0.5 | 89.8% | 24.1% | 75.9% | 4.32° | 9.8% |
+| all | per-video bias | c17 | 0.7 | 86.4% | 30.3% | 69.7% | 4.16° | 9.4% |
+| all | per-video bias | c17 | 0.9 | 75.6% | 45.6% | 54.4% | 3.92° | 8.4% |
+| all | per-video bias | c18 | 0.0 | 100.0% | 0.0% | 100.0% | 6.74° | 14.1% |
+| all | per-video bias | c18 | 0.3 | 82.1% | 37.0% | 63.0% | 5.10° | 10.8% |
+| all | per-video bias | c18 | 0.5 | 77.2% | 41.1% | 58.9% | 5.08° | 10.7% |
+| all | per-video bias | c18 | 0.7 | 73.5% | 46.4% | 53.6% | 4.91° | 10.2% |
+| all | per-video bias | c18 | 0.9 | 60.3% | 59.6% | 40.4% | 4.67° | 9.4% |
+| without wrong-person frames | main | both | 0.0 | 100.0% | 0.0% | 100.0% | 7.14° | 17.4% |
+| without wrong-person frames | main | both | 0.3 | 87.2% | 25.8% | 74.2% | 6.00° | 14.8% |
+| without wrong-person frames | main | both | 0.5 | 83.6% | 29.6% | 70.4% | 5.93° | 14.7% |
+| without wrong-person frames | main | both | 0.7 | 80.0% | 35.7% | 64.3% | 5.74° | 14.0% |
+| without wrong-person frames | main | both | 0.9 | 68.0% | 49.7% | 50.3% | 5.49° | 12.9% |
+| without wrong-person frames | main | c17 | 0.0 | 100.0% | 0.0% | 100.0% | 6.14° | 16.2% |
+| without wrong-person frames | main | c17 | 0.3 | 92.1% | 18.8% | 81.2% | 5.58° | 14.3% |
+| without wrong-person frames | main | c17 | 0.5 | 89.8% | 22.3% | 77.7% | 5.47° | 14.0% |
+| without wrong-person frames | main | c17 | 0.7 | 86.4% | 28.6% | 71.4% | 5.30° | 13.4% |
+| without wrong-person frames | main | c17 | 0.9 | 75.6% | 43.9% | 56.1% | 5.04° | 12.0% |
+| without wrong-person frames | main | c18 | 0.0 | 100.0% | 0.0% | 100.0% | 8.16° | 18.7% |
+| without wrong-person frames | main | c18 | 0.3 | 82.1% | 32.1% | 67.9% | 6.49° | 15.4% |
+| without wrong-person frames | main | c18 | 0.5 | 77.2% | 36.1% | 63.9% | 6.47° | 15.4% |
+| without wrong-person frames | main | c18 | 0.7 | 73.4% | 41.9% | 58.1% | 6.27° | 14.7% |
+| without wrong-person frames | main | c18 | 0.9 | 60.3% | 54.8% | 45.2% | 6.06° | 14.0% |
+| without wrong-person frames | per-video bias | both | 0.0 | 100.0% | 0.0% | 100.0% | 5.81° | 12.8% |
+| without wrong-person frames | per-video bias | both | 0.3 | 87.2% | 29.5% | 70.5% | 4.72° | 10.4% |
+| without wrong-person frames | per-video bias | both | 0.5 | 83.6% | 33.4% | 66.6% | 4.66° | 10.2% |
+| without wrong-person frames | per-video bias | both | 0.7 | 80.0% | 39.1% | 60.9% | 4.51° | 9.8% |
+| without wrong-person frames | per-video bias | both | 0.9 | 68.0% | 53.2% | 46.8% | 4.25° | 8.8% |
+| without wrong-person frames | per-video bias | c17 | 0.0 | 100.0% | 0.0% | 100.0% | 4.89° | 11.6% |
+| without wrong-person frames | per-video bias | c17 | 0.3 | 92.1% | 20.6% | 79.4% | 4.40° | 10.0% |
+| without wrong-person frames | per-video bias | c17 | 0.5 | 89.8% | 24.1% | 75.9% | 4.32° | 9.8% |
+| without wrong-person frames | per-video bias | c17 | 0.7 | 86.4% | 30.3% | 69.7% | 4.16° | 9.4% |
+| without wrong-person frames | per-video bias | c17 | 0.9 | 75.6% | 45.6% | 54.4% | 3.92° | 8.4% |
+| without wrong-person frames | per-video bias | c18 | 0.0 | 100.0% | 0.0% | 100.0% | 6.74° | 14.0% |
+| without wrong-person frames | per-video bias | c18 | 0.3 | 82.1% | 37.0% | 63.0% | 5.09° | 10.8% |
+| without wrong-person frames | per-video bias | c18 | 0.5 | 77.2% | 41.2% | 58.8% | 5.07° | 10.7% |
+| without wrong-person frames | per-video bias | c18 | 0.7 | 73.4% | 46.5% | 53.5% | 4.91° | 10.2% |
+| without wrong-person frames | per-video bias | c18 | 0.9 | 60.3% | 59.6% | 40.4% | 4.67° | 9.4% |
 
 ## Bad-frame threshold
 

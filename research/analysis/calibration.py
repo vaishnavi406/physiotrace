@@ -193,7 +193,9 @@ def write_report(key, groups, thresholds, cutoffs, categories):
     })
     lines += ["", "## Common visibility cutoffs", "",
               "A frame is kept if its visibility is at least the cutoff. Cutoff 0 keeps",
-              "everything. Bad caught: share of all bad frames that the cutoff removes.", ""]
+              "everything. Bad caught: share of all bad frames that the cutoff removes.",
+              "Bad frames kept: share of all bad frames that get through (100% - bad caught).",
+              "Bad among kept: share of the kept frames that are bad.", ""]
     lines += markdown(cutoffs, {
         "Frames": lambda r: r.population,
         "Error": lambda r: r.error,
@@ -201,6 +203,7 @@ def write_report(key, groups, thresholds, cutoffs, categories):
         "Cutoff": lambda r: f"{r.cutoff:.1f}",
         "Kept": lambda r: percent(r.kept),
         "Bad caught": lambda r: percent(r.bad_caught),
+        "Bad frames kept": lambda r: percent(r.bad_kept),
         "Mean error kept": lambda r: f"{r.mean_error_kept:.2f}°",
         "Bad among kept": lambda r: percent(r.bad_share_kept),
     })
@@ -238,13 +241,17 @@ def plot_risk_coverage(table):
     figure, axes = plt.subplots(1, 2, figsize=(12, 4.5), sharey=True)
     for axis, (camera, part) in zip(axes, by_camera(table)[1:]):
         values = part.error.to_numpy(float)
-        for score, label, style in ((1 - part.visibility.to_numpy(float), "sorted by visibility", "-"),
-                                    (values, "best possible (sorted by true error)", "--")):
-            coverage, risk = risk_coverage(score, values)
-            axis.plot(coverage, risk, style, label=label)
-        axis.axhline(values.mean(), color="0.5", linestyle=":", label="random")
+        coverage, risk = risk_coverage(1 - part.visibility.to_numpy(float), values)
+        best_coverage, best_risk = risk_coverage(values, values)
+        axis.plot(coverage, risk, "-", color="#1f77b4", label="remove lowest visibility first")
+        axis.plot(best_coverage, best_risk, "--", color="#d62728",
+                  label="oracle: remove truly worst frames first")
+        axis.axhline(values.mean(), color="0.4", linestyle=":", label="random removal")
+        # The gap visibility leaves between itself and the oracle.
+        axis.fill_between(coverage, np.interp(coverage, best_coverage, best_risk), risk,
+                          color="#1f77b4", alpha=0.12, label="gap to the oracle")
         axis.set_title(f"{camera}: mean error of the frames kept")
-        axis.set_xlabel("share of frames kept (most visible first)")
+        axis.set_xlabel("share of frames kept")
         axis.set_xlim(0, 1)
     axes[0].set_ylabel("mean error (°), main")
     axes[0].legend()

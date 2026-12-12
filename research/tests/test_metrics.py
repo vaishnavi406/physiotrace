@@ -35,6 +35,17 @@ def test_bootstrap_interval_contains_the_estimate_and_repeats():
     assert bootstrap_auroc(score, bad, subject, repeats=200) == [low, high]
 
 
+def test_bootstrap_draws_whole_subjects_not_frames():
+    """Two subjects: one perfectly ranked, one perfectly wrong. Drawing whole
+    subjects can only give AUROC 0, 0.5 or 1 within a subject mix; drawing
+    frames would land near 0.5 with a narrow interval."""
+    score = np.array([0.1, 0.9] * 50 + [0.9, 0.1] * 50)
+    bad = np.array([0, 1] * 100)
+    subject = np.repeat([1, 2], 100)
+    low, high = bootstrap_auroc(score, bad, subject, repeats=400)
+    assert low == 0.0 and high == 1.0
+
+
 def test_bootstrap_with_one_subject_gives_no_spread():
     score, bad = np.array([0.1, 0.9, 0.4]), np.array([0, 1, 0])
     assert bootstrap_auroc(score, bad, np.ones(3), repeats=20) == [1.0, 1.0]
@@ -60,8 +71,39 @@ def test_cutoff_result():
     visibility = np.array([0.2, 0.6, 0.8, 0.95])
     error = np.array([30.0, 12.0, 4.0, 2.0])
     result = cutoff_result(visibility, error, error > 10, 0.7)
-    assert result == {"kept": 0.5, "bad_caught": 1.0, "mean_error_kept": 3.0, "bad_share_kept": 0.0}
+    assert result == {
+        "kept": 0.5, "bad_caught": 1.0, "bad_kept": 0.0, "mean_error_kept": 3.0, "bad_share_kept": 0.0
+    }
+    half = cutoff_result(visibility, error, error > 5, 0.7)
+    assert half["bad_caught"] + half["bad_kept"] == 1.0
 
 
 def test_spearman_sign():
     assert spearman(np.array([1, 2, 3]), np.array([30, 20, 10])) == pytest.approx(-1)
+
+
+def test_detector_scores_match_the_single_metrics():
+    from metrics import detector_scores
+
+    rng = np.random.default_rng(3)
+    score = rng.random(3000)
+    error = rng.gamma(2, 3, 3000) + 10 * score
+    bad = error > 10
+    subject = rng.integers(1, 11, 3000)
+    result = detector_scores(score, bad, error, subject, coverage=0.8, repeats=100)
+    assert result["auroc"] == pytest.approx(auroc(score, bad))
+    assert result["aurc"] == pytest.approx(risk_coverage_area(score, error))
+    removed = score > np.sort(score)[int(0.8 * len(score)) - 1]
+    assert result["recall"] == pytest.approx(bad[removed].sum() / bad.sum())
+    for name in ("auroc", "aurc", "recall"):
+        assert result[f"{name}_low"] <= result[name] <= result[f"{name}_high"]
+
+
+def test_recall_keeps_tied_scores_together():
+    from metrics import detector_scores
+
+    score = np.array([0.0, 0.0, 1.0, 1.0])
+    bad = np.array([0, 1, 1, 1], bool)
+    # Keeping 75% would split the tied group at 1.0, so only the first two stay.
+    result = detector_scores(score, bad, bad * 20.0, np.ones(4), coverage=0.75, repeats=5)
+    assert result["recall"] == pytest.approx(2 / 3)

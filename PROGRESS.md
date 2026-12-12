@@ -129,6 +129,8 @@ Run from `research/` after Phase 2:
 - `metrics.py`: AUROC (ties count half), a bootstrap over subjects for its
   95% interval, the risk-coverage curve and its area, cutoff results and
   Spearman. Tested against scikit-learn.
+- The AUROC interval resamples whole subjects (10 drawn with replacement per
+  draw), never single frames; `tests/test_metrics.py` checks this.
 - `analysis/calibration.py` writes `results/rq1/rq1.md`, one CSV per table
   (`key`, `cutoffs`, `thresholds`, `categories`, `groups`), and two figures:
   `risk_coverage.png` and `error_by_visibility.png`. Most of the time goes on
@@ -157,6 +159,14 @@ and the key table matches the numbers below.
 - The 1,168 wrong-person rows (159 frames, all camera 18) have a median
   visibility of 0.973 and a median error of 3.3°, the same as good frames:
   more evidence that they are not real wrong-person frames.
+
+## Exceptions to the original team's rules
+
+- **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
+  MLX, never CPU-only torch. This laptop has no NVIDIA GPU, so the Phase 4
+  temporal model uses CPU-only PyTorch installed only in `research/.venv`
+  (decision 13). The app's dependencies (`backend/pyproject.toml`) are
+  unchanged and still follow the rule.
 
 ## Limitations
 
