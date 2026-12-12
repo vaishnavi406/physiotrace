@@ -1,0 +1,16 @@
+view,horizontal_frames,horizontal_subjects,upright_frames,upright_subjects,measure,horizontal,upright,difference,horizontal_ci_low,horizontal_ci_high,upright_ci_low,upright_ci_high,difference_ci_low,difference_ci_high
+all views,56712,9,598446,9,bad-frame rate (error > 10°),0.2379,0.1679,0.0700,0.1733,0.3037,0.1454,0.1916,0.0158,0.1244
+all views,56712,9,598446,9,"AUROC, visibility alone",0.7126,0.6465,0.0661,0.6735,0.7627,0.6132,0.6818,0.0147,0.1153
+all views,56712,9,598446,9,"AUROC, logistic regression (deployed)",0.7886,0.7883,0.0003,0.7309,0.8595,0.7663,0.8155,-0.0539,0.0747
+all views,56712,9,598446,9,"AUROC, random forest with windows (best in Phase 4)",0.7960,0.8199,-0.0239,0.7344,0.8704,0.7989,0.8455,-0.0781,0.0494
+all views,56712,9,598446,9,"AUROC gain, deployed LR minus visibility",0.0760,0.1418,-0.0658,0.0329,0.1353,0.1068,0.1721,-0.1299,0.0142
+side-on,28418,9,157496,9,bad-frame rate (error > 10°),0.2970,0.2421,0.0549,0.2418,0.3573,0.2145,0.2720,0.0126,0.1002
+side-on,28418,9,157496,9,"AUROC, visibility alone",0.6786,0.6058,0.0728,0.6389,0.7338,0.5759,0.6409,0.0231,0.1305
+side-on,28418,9,157496,9,"AUROC, logistic regression (deployed)",0.8108,0.8254,-0.0147,0.7545,0.8688,0.7946,0.8589,-0.0559,0.0374
+side-on,28418,9,157496,9,"AUROC, random forest with windows (best in Phase 4)",0.8136,0.8544,-0.0407,0.7566,0.8765,0.8241,0.8831,-0.0863,0.0192
+side-on,28418,9,157496,9,"AUROC gain, deployed LR minus visibility",0.1321,0.2196,-0.0875,0.1048,0.1572,0.1854,0.2476,-0.1221,-0.0419
+head-on,28294,9,160702,9,bad-frame rate (error > 10°),0.1785,0.0816,0.0969,0.0985,0.2540,0.0595,0.1045,0.0223,0.1621
+head-on,28294,9,160702,9,"AUROC, visibility alone",0.7605,0.6423,0.1182,0.6793,0.8162,0.5751,0.6961,0.0151,0.2065
+head-on,28294,9,160702,9,"AUROC, logistic regression (deployed)",0.7389,0.7881,-0.0492,0.6904,0.8252,0.7532,0.8231,-0.1093,0.0607
+head-on,28294,9,160702,9,"AUROC, random forest with windows (best in Phase 4)",0.7493,0.7996,-0.0502,0.6908,0.8411,0.7581,0.8467,-0.1132,0.0575
+head-on,28294,9,160702,9,"AUROC gain, deployed LR minus visibility",-0.0216,0.1458,-0.1674,-0.1071,0.1108,0.1160,0.1881,-0.2667,-0.0334

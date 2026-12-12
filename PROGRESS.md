@@ -9,7 +9,7 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 2. Angles and per-frame error | Done |
 | 3. RQ1, is visibility honest? | Done |
 | 4. RQ2, a better detector | Done |
-| 5. RQ4, lying down | In progress: COCO proxy done, REHAB24-6 push-ups next |
+| 5. RQ4, lying down | Done (COCO proxy and REHAB24-6 push-ups) |
 | 6 to 8 | Not started |
 
 ## Setup (once)
@@ -314,6 +314,56 @@ To check it worked: `results/rq4/coco.md` matches the committed one.
   upright, no better than visibility. Its extra features (asymmetry, border)
   were learned on one lab's camera setup.
 
+### Part 2: horizontal body on REHAB24-6 (push-ups)
+
+Push-ups (Ex3) are the only REHAB24-6 exercise with the body horizontal; the
+other five (arm abduction, arm VW, leg abduction, lunge, squat) are upright.
+Camera 17 films push-ups side-on and camera 18 head-on, so the comparison is
+made over all frames and also within one view (push-ups side-on vs upright
+exercises side-on, and the same head-on; the view is taken per rep).
+
+Run from `research/` after Phase 4 (it reads
+`cache/phase4/predictions_10fps.parquet`; nothing is retrained):
+
+```
+.venv/Scripts/python.exe -m analysis.horizontal       # about 2 minutes
+```
+
+It compares the bad-frame rate (main error > 10°), the AUROC of visibility
+alone, of the deployed logistic regression and of the best Phase 4 model
+(random forest with windows), and the deployed model's gain over visibility.
+Intervals are 95% from 1,000 draws of whole subjects shared by both groups, so
+each difference has its own interval (push-ups have subject 10 but not 7; a
+draw counts a subject in every group it has frames in). Writes
+`results/rq4/rehab_horizontal.md` and `rehab_horizontal.csv`.
+
+### Findings, part 2 (REHAB24-6, leave one subject out, 10 FPS)
+
+- **MediaPipe is wrong more often on push-ups.** Bad frames: 23.8% (17.3% to
+  30.4%) against 16.8% (14.5% to 19.2%) for upright exercises, 7.0 points more
+  (1.6 to 12.4). Higher in both views: side-on +5.5 points, head-on +9.7.
+- **Visibility is more honest on push-ups, not less.** AUROC 0.713 against
+  0.646, a difference of 0.066 (0.015 to 0.115), and higher in both views.
+  This matches the COCO result: lying or horizontal bodies get more errors,
+  but visibility does not become less informative about them.
+- **The detectors work equally well on push-ups.** The deployed logistic
+  regression scores 0.789 on push-ups and 0.788 on upright exercises (no clear
+  difference); the random forest also shows no clear difference.
+- **But the detector's lead over visibility is smaller on push-ups.** Side-on
+  the gain is 0.132 against 0.220 (difference -0.087, -0.122 to -0.042), and
+  head-on it is -0.022 (-0.107 to 0.111) against 0.146: on head-on push-ups
+  the deployed detector is no better than visibility alone.
+
+### Phase 5 answer to RQ4
+
+On both COCO photos and REHAB24-6 push-ups, MediaPipe makes more errors when
+the body is lying or horizontal (about 25 points more bad joints on COCO, 7
+points more bad frames on push-ups) and, on COCO, finds no person twice as
+often. Visibility does not become less honest: its AUROC is not clearly lower
+on COCO and is higher on push-ups. The practical problem is that a horizontal
+body simply gives more bad frames, and on head-on push-ups the geometric
+detector adds nothing over visibility.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -361,6 +411,14 @@ For the paper. Add to this list as they come up.
   person's judgement.
 - **Single still frames.** MediaPipe runs in IMAGE mode, without the tracking
   that VIDEO mode uses, so failure rates may be higher than in video.
+
+### Push-ups as the horizontal case (Phase 5, part 2)
+
+- **One exercise.** Push-ups are the only horizontal exercise, so
+  "horizontal" is mixed up with everything else about push-ups (fast
+  movement, arms bearing weight, the body close to the floor). They are prone
+  and active, not a supine exercise.
+- **9 subjects per group**, and not the same nine, so the intervals are wide.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 
