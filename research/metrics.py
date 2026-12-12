@@ -177,3 +177,37 @@ def auroc_draws(score, bad, subject, repeats=1000, seed=0):
         times = np.bincount(rng.integers(people, size=people), minlength=people)
         draws[index] = _auroc_from_counts(bad_counts @ times, good_counts @ times)
     return draws
+
+
+def group_draws(score, bad, subject, group, repeats=1000, seed=0):
+    """AUROC and bad-frame share for each group, with one shared set of subject
+    draws, so a difference between groups gets its own interval.
+
+    Each draw picks subjects from all subjects in any group, with replacement.
+    A subject drawn k times counts k times in every group it has frames in.
+    Returns {group: {"auroc", "bad_rate", "auroc_draws", "bad_rate_draws"}}.
+    """
+    score, bad, group = np.asarray(score, float), np.asarray(bad, bool), np.asarray(group)
+    subjects, which = np.unique(subject, return_inverse=True)
+    people = len(subjects)
+    rng = np.random.default_rng(seed)
+    times = np.stack([np.bincount(rng.integers(people, size=people), minlength=people)
+                      for _ in range(repeats)])
+    result = {}
+    for name in np.unique(group):
+        rows = group == name
+        _, position = _score_groups(score[rows])
+        cell = position * people + which[rows]
+        shape = (position.max() + 1, people)
+        bad_counts = np.bincount(cell, weights=bad[rows], minlength=shape[0] * people).reshape(shape)
+        good_counts = np.bincount(cell, weights=~bad[rows], minlength=shape[0] * people).reshape(shape)
+        bad_people, all_people = bad_counts.sum(axis=0), (bad_counts + good_counts).sum(axis=0)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            rates = (times @ bad_people) / (times @ all_people)
+        result[name] = {
+            "auroc": auroc(score[rows], bad[rows]),
+            "bad_rate": float(bad[rows].mean()),
+            "auroc_draws": np.array([_auroc_from_counts(bad_counts @ t, good_counts @ t) for t in times]),
+            "bad_rate_draws": rates,
+        }
+    return result

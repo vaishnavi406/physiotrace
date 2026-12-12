@@ -136,3 +136,20 @@ def test_auroc_draws_share_draws_across_groups():
     np.testing.assert_array_equal(first, auroc_draws(score, bad, subject, repeats=50))
     low, high = np.percentile(first, [2.5, 97.5])
     assert [low, high] == pytest.approx(bootstrap_auroc(score, bad, subject, repeats=50))
+
+
+def test_group_draws_matches_point_values_and_shares_draws():
+    from metrics import group_draws
+    score = np.array([0.9, 0.1, 0.8, 0.2, 0.7, 0.3, 0.6, 0.4])
+    bad = np.array([1, 0, 1, 0, 0, 1, 1, 0], bool)
+    subject = np.array([1, 1, 2, 2, 3, 3, 4, 4])
+    group = np.array(["a", "a", "a", "a", "b", "b", "b", "b"])
+    result = group_draws(score, bad, subject, group, repeats=50, seed=1)
+    assert result["a"]["auroc"] == 1.0
+    assert result["b"]["auroc"] == 0.25  # one of four bad-good pairs ordered right
+    assert result["a"]["bad_rate"] == 0.5
+    assert len(result["a"]["auroc_draws"]) == 50
+    # Group a only has subjects 1 and 2: a draw of only 3 and 4 leaves it empty.
+    assert np.all(np.isnan(result["a"]["bad_rate_draws"]) == np.isnan(result["a"]["auroc_draws"]))
+    # Group a is perfect in every draw that has it.
+    assert np.nanmin(result["a"]["auroc_draws"]) == 1.0

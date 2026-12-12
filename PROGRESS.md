@@ -9,7 +9,8 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 2. Angles and per-frame error | Done |
 | 3. RQ1, is visibility honest? | Done |
 | 4. RQ2, a better detector | Done |
-| 5 to 8 | Not started |
+| 5. RQ4, lying down | In progress: COCO proxy done, REHAB24-6 push-ups next |
+| 6 to 8 | Not started |
 
 ## Setup (once)
 
@@ -238,6 +239,81 @@ does not clearly improve on it (0.725, 55.3%). So visibility tells us less
 than knowing which joint is being measured, and the detector's lead comes
 mainly from the geometric and motion features, not from the joint.
 
+## Phase 5: RQ4, lying down
+
+### Part 1: COCO, a supplementary proxy test
+
+COCO photos are a **proxy** for lying-down exercise, not rehab data: the people
+are not exercising, the keypoints are human-clicked, and each person is one
+still frame. This part is kept small and is a stress test only.
+
+Download `annotations_trainval2017.zip` from cocodataset.org into
+`research/data/coco/` and unzip `person_keypoints_val2017.json` and
+`person_keypoints_train2017.json` into `research/data/coco/annotations/`.
+Images are fetched one by one from their COCO url (plain http; https fails the
+certificate check). Then, from `research/`:
+
+```
+.venv/Scripts/python.exe -m pytest                    # 77 tests
+.venv/Scripts/python.exe -m coco.select               # candidates, about 1 minute
+.venv/Scripts/python.exe -m coco.contact_sheets D:/trustpose_coco_check   # optional, for checking by eye
+.venv/Scripts/python.exe -m coco.sample               # verified lying + matched upright
+.venv/Scripts/python.exe -m coco.run_pose             # MediaPipe, about 20 minutes with downloads
+.venv/Scripts/python.exe -m analysis.coco_lying       # about 1 minute
+```
+
+- `coco/select.py`: people from val2017 and train2017, not crowd, at least 12
+  labelled keypoints, box size (square root of area) at least 100 px, and alone
+  (no other person's box overlaps the 20%-padded crop). **Lying** = torso
+  (shoulder midpoint to hip midpoint) within 30° of horizontal and legs within
+  45°; **upright** = torso and legs within 30° of vertical; everything in
+  between is dropped. Both use ground-truth keypoints only, never MediaPipe.
+  This gives 262 lying candidates and 11,673 upright people.
+- **Manual check of the 262 lying candidates.** Contact sheets (COCO labels
+  only, not committed: they show people) were screened with AI assistance and
+  verified by one author, with the rule "body resting on a surface, roughly
+  flat; unsure = drop". 140 were kept, so **the angle rule's precision is
+  140 / 262 = 53.4%**. Most drops were motorcycle riders leaning into a turn,
+  jumps and wipeouts. The kept annotation IDs are in
+  `research/coco/verified_lying.csv` (IDs only). 14 kept people lie on a board
+  in water (surfers) and are tagged, and results are given with and without
+  them. The stricter legs-within-30° rule keeps 117 of the 140 and is a
+  sensitivity check on the verified set only. MPII is not used.
+- `coco/sample.py`: for each lying person, the 3 unused upright people closest
+  in size (log scale, fixed seed): 420 upright people, with the same size
+  distribution (median 258 px in both groups).
+- `coco/run_pose.py`: PoseLandmarker (full model, IMAGE mode, because these are
+  still photos) on each padded crop.
+- `analysis/coco_lying.py`: joint-angle error for the same 8 joints as
+  REHAB24-6, only where all three COCO keypoints are labelled visible (v = 2),
+  with no bias correction. It tests (a) visibility alone and (b) a logistic
+  regression on per-frame features only (visibility, left/right asymmetry,
+  border distance, the joint), retrained on REHAB24-6 and applied to COCO
+  unchanged. **The full temporal detector (`models/detector.json`) is not
+  evaluated on lying poses**: its rep-median and motion features need video.
+  Intervals are 95% from 1,000 draws of whole images. Bad joint = error > 10°;
+  15° is a sensitivity check because the labels are human-clicked. Writes
+  `results/rq4/coco.md` and `coco.csv`.
+
+To check it worked: `results/rq4/coco.md` matches the committed one.
+
+### Findings, part 1 (COCO proxy, all 140 verified lying vs 420 upright)
+
+- **MediaPipe fails more often on lying people.** No pose found: 11.4%
+  (6.4% to 16.6%) lying against 5.5% (3.4% to 7.7%) upright, a difference of
+  6.0 points (0.6 to 11.3). Bad joints (error > 10°): 51.8% against 26.7%,
+  25.1 points more (20.0 to 30.0). The same holds without the surfers, with the
+  stricter legs rule, and at 15°.
+- **But visibility is not clearly less honest when lying.** Its AUROC is 0.663
+  lying and 0.630 upright: no clear difference (-0.020 to 0.082), in every
+  subset and at 15°. Visibility separates good and bad joints about as poorly
+  in both groups; it just doesn't drop enough to reflect how much more often
+  lying joints are wrong.
+- **The per-frame LR does not transfer to photos.** On REHAB24-6 it reaches
+  0.745 against 0.655 for visibility, but on COCO it is 0.621 lying and 0.630
+  upright, no better than visibility. Its extra features (asymmetry, border)
+  were learned on one lab's camera setup.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -273,6 +349,19 @@ For the paper. Add to this list as they come up.
 - **Model intervals overlap.** With 10 subjects, the 95% intervals are wide;
   comparing overlapping intervals is cautious and can miss real differences.
 
+### COCO lying test (Phase 5, part 1)
+
+- **COCO is a proxy.** The people are not doing rehab exercises, and lying in
+  photos (sleeping, lounging, surfing) is not the same as a supine exercise.
+- **COCO keypoints are human-clicked, not motion capture.** Click noise of a
+  few pixels can move an angle by several degrees on small limbs, so part of
+  the "error" is label noise; this is why 15° is also reported.
+- **The lying set was checked by one author** (with AI-assisted screening),
+  with no second rater, so the 53.4% precision and the kept set carry one
+  person's judgement.
+- **Single still frames.** MediaPipe runs in IMAGE mode, without the tracking
+  that VIDEO mode uses, so failure rates may be higher than in video.
+
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 
 Each cutoff has a 95% confidence interval from a bootstrap over whole reps.
@@ -280,3 +369,10 @@ Each cutoff has a 95% confidence interval from a bootstrap over whole reps.
 1. **The interval shows a bad rep's influence but doesn't remove it.** One bad rep can still set the cutoff. The sign of this is a wide interval.
 2. **The upper end is probably too low.** A bootstrap can't draw a value larger than any in the data, so for a percentile as extreme as the 99.9th the true upper limit could be higher.
 3. **The interval may be a little too narrow.** Reps from the same person are alike, but the bootstrap treats them as independent. With only 10 subjects, resampling people instead would be less stable.
+
+## Future work
+
+- **Own lying-exercise recordings, with ethics approval.** Record supine and
+  side-lying rehab exercises (e.g. bridges, straight-leg raises) with a
+  reference measurement, to test visibility on real lying-down exercise
+  instead of the COCO proxy.
