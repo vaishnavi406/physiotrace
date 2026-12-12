@@ -9,7 +9,8 @@ results/rq2/rq2.md and all_results.csv.
 It also adds a head-to-head at equal data loss: every method discards the same
 share of frames as the visibility 0.7 cutoff (each its own highest-scoring
 frames), and the table shows the share of bad frames each still lets through.
-Written to results/rq2/equal_loss.csv as well.
+Written to results/rq2/equal_loss.csv as well. If analysis.ablation has been
+run, its joint-identity ablation is added at the end.
 """
 
 import numpy as np
@@ -107,6 +108,9 @@ def main():
         file.write(f"\nHighest AUROC in the main comparison: {best.model}, {best.features}. "
                    f"The 30 FPS row uses {extra.model}, {extra.features}.\n")
         file.write("\n".join(equal_loss_lines(loss)) + "\n")
+        ablation = OUT_DIR / "ablation.md"
+        if ablation.exists():
+            file.write(ablation.read_text(encoding="utf-8"))
     print((OUT_DIR / "rq2.md").read_text(encoding="utf-8"))
 
 

@@ -1,0 +1,6 @@
+method,discarded,auroc,auroc_low,auroc_high,let_through,let_through_low,let_through_high
+visibility alone,0.2003,0.6554,0.6278,0.6863,0.6433,0.6107,0.6706
+"joint prior only (joint, camera, exercise)",0.2003,0.7357,0.7085,0.7681,0.5627,0.5073,0.6029
+visibility + joint (logistic regression),0.2003,0.7247,0.6930,0.7671,0.5528,0.5051,0.5913
+logistic regression without the joint (10 features),0.2003,0.7719,0.7554,0.7932,0.4936,0.4606,0.5201
+deployable logistic regression (18 features),0.2003,0.7892,0.7674,0.8176,0.4900,0.4487,0.5226

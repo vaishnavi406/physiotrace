@@ -1,0 +1,19 @@
+method,joint,rows,bad_share,auroc,auroc_low,auroc_high
+visibility alone,left_elbow,79350,0.3255,0.6506,0.6199,0.6808
+visibility alone,left_shoulder,81046,0.1881,0.6614,0.6164,0.7131
+visibility alone,left_hip,83995,0.0621,0.5407,0.4936,0.6175
+visibility alone,left_knee,82728,0.1201,0.6288,0.5412,0.7354
+visibility alone,right_elbow,79161,0.3517,0.6691,0.6330,0.7094
+visibility alone,right_shoulder,80971,0.2164,0.6580,0.6057,0.7196
+visibility alone,right_hip,84259,0.0439,0.5320,0.4756,0.5908
+visibility alone,right_knee,83648,0.1038,0.5485,0.4929,0.6172
+visibility alone,mean over joints,655158,0.1739,0.6111,0.5807,0.6458
+deployable logistic regression (18 features),left_elbow,79350,0.3255,0.6995,0.6709,0.7298
+deployable logistic regression (18 features),left_shoulder,81046,0.1881,0.7705,0.7245,0.8138
+deployable logistic regression (18 features),left_hip,83995,0.0621,0.7917,0.7442,0.8708
+deployable logistic regression (18 features),left_knee,82728,0.1201,0.7278,0.6910,0.7757
+deployable logistic regression (18 features),right_elbow,79161,0.3517,0.6744,0.6547,0.7008
+deployable logistic regression (18 features),right_shoulder,80971,0.2164,0.7069,0.6473,0.7786
+deployable logistic regression (18 features),right_hip,84259,0.0439,0.8645,0.8413,0.8961
+deployable logistic regression (18 features),right_knee,83648,0.1038,0.6625,0.6079,0.7680
+deployable logistic regression (18 features),mean over joints,655158,0.1739,0.7372,0.7257,0.7647

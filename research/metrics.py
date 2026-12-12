@@ -96,9 +96,13 @@ def spearman(a, b):
     return float(spearmanr(a, b).statistic)
 
 
-def _curve_scores(bad, good, error_sums, coverage):
+def _curve_scores(bad, good, error_sums, coverage, split_ties=False):
     """AUROC, risk-coverage area and recall at a coverage, from per-score-group
-    counts (lowest score first): bad and good frames, and summed error."""
+    counts (lowest score first): bad and good frames, and summed error.
+
+    split_ties: when the coverage falls inside a group of equal scores, remove
+    that group's share needed to keep exactly `coverage`, as random tie-breaking
+    would on average. Otherwise whole groups are kept while they fit."""
     counts = bad + good
     kept = np.cumsum(counts)
     total = kept[-1]
@@ -110,6 +114,10 @@ def _curve_scores(bad, good, error_sums, coverage):
     # Keep whole score groups while the kept share stays within the coverage.
     last = np.searchsorted(share, coverage + 1e-12, side="right")
     removed_bad = bad[last:].sum()
+    if split_ties and last < len(bad):
+        before = kept[last - 1] if last else 0.0
+        keep_part = (coverage * total - before) / counts[last] if counts[last] else 0.0
+        removed_bad -= bad[last] * min(max(keep_part, 0.0), 1.0)
     recall = float(removed_bad / bad.sum()) if bad.sum() else np.nan
     return _auroc_from_counts(bad, good), area, recall
 
@@ -117,10 +125,11 @@ def _curve_scores(bad, good, error_sums, coverage):
 TINY_COUNT = 1e-12
 
 
-def detector_scores(score, bad, error, subject, coverage=0.8, repeats=1000, seed=0):
+def detector_scores(score, bad, error, subject, coverage=0.8, repeats=1000, seed=0, split_ties=False):
     """AUROC, risk-coverage area and bad-frame recall when keeping `coverage` of
     the frames (lowest scores kept), each with a 95% interval from a bootstrap
-    over whole subjects. Frames with the same score are kept or removed together.
+    over whole subjects. Frames with the same score are kept or removed together,
+    unless split_ties is set (see _curve_scores).
     """
     _, position = _score_groups(score)
     subjects, which = np.unique(subject, return_inverse=True)
@@ -134,16 +143,37 @@ def detector_scores(score, bad, error, subject, coverage=0.8, repeats=1000, seed
 
     bad_counts, good_counts, error_sums = table(bad), table(~bad), table(error)
     ones = np.ones(people)
-    point = _curve_scores(bad_counts @ ones, good_counts @ ones, error_sums @ ones, coverage)
+    point = _curve_scores(bad_counts @ ones, good_counts @ ones, error_sums @ ones, coverage,
+                          split_ties)
     rng = np.random.default_rng(seed)
     draws = []
     for _ in range(repeats):
         times = np.bincount(rng.integers(people, size=people), minlength=people).astype(float)
         draws.append(_curve_scores(bad_counts @ times, good_counts @ times,
-                                   error_sums @ times, coverage))
+                                   error_sums @ times, coverage, split_ties))
     low, high = np.nanpercentile(np.array(draws), [2.5, 97.5], axis=0)
     names = ("auroc", "aurc", "recall")
     result = {name: float(value) for name, value in zip(names, point)}
     for index, name in enumerate(names):
         result[f"{name}_low"], result[f"{name}_high"] = float(low[index]), float(high[index])
     return result
+
+
+def auroc_draws(score, bad, subject, repeats=1000, seed=0):
+    """The AUROC for each bootstrap draw of whole subjects. With the same seed
+    and the same subjects, two calls use the same draws, so per-group draws can
+    be averaged draw by draw."""
+    _, position = _score_groups(score)
+    subjects, which = np.unique(subject, return_inverse=True)
+    bad = np.asarray(bad, bool)
+    groups, people = position.max() + 1, len(subjects)
+    cell = position * people + which
+    size = groups * people
+    bad_counts = np.bincount(cell, weights=bad, minlength=size).reshape(groups, people)
+    good_counts = np.bincount(cell, weights=~bad, minlength=size).reshape(groups, people)
+    rng = np.random.default_rng(seed)
+    draws = np.empty(repeats)
+    for index in range(repeats):
+        times = np.bincount(rng.integers(people, size=people), minlength=people)
+        draws[index] = _auroc_from_counts(bad_counts @ times, good_counts @ times)
+    return draws

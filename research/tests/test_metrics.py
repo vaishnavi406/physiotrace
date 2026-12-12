@@ -107,3 +107,32 @@ def test_recall_keeps_tied_scores_together():
     # Keeping 75% would split the tied group at 1.0, so only the first two stay.
     result = detector_scores(score, bad, bad * 20.0, np.ones(4), coverage=0.75, repeats=5)
     assert result["recall"] == pytest.approx(2 / 3)
+
+
+def test_split_ties_removes_exactly_the_share_needed():
+    from metrics import detector_scores
+
+    # Two score groups of 50 frames: low (10 bad) and high (30 bad).
+    score = np.r_[np.zeros(50), np.ones(50)]
+    bad = np.r_[np.arange(50) < 10, np.arange(50) < 30]
+    subject = np.ones(100)
+    # Keeping 80% needs 30 of the 50 high-score frames kept: 20 removed, 12 bad.
+    split = detector_scores(score, bad, bad * 20.0, subject, coverage=0.8, repeats=5, split_ties=True)
+    assert split["recall"] == pytest.approx(12 / 40)
+    whole = detector_scores(score, bad, bad * 20.0, subject, coverage=0.8, repeats=5)
+    assert whole["recall"] == pytest.approx(30 / 40)
+    # When the coverage falls between groups, both agree.
+    edge = [detector_scores(score, bad, bad * 1.0, subject, coverage=0.5, repeats=5, split_ties=t)
+            for t in (False, True)]
+    assert edge[0]["recall"] == edge[1]["recall"] == pytest.approx(30 / 40)
+
+
+def test_auroc_draws_share_draws_across_groups():
+    from metrics import auroc_draws
+
+    rng = np.random.default_rng(4)
+    score, bad, subject = rng.random(500), rng.random(500) < 0.3, rng.integers(1, 11, 500)
+    first = auroc_draws(score, bad, subject, repeats=50)
+    np.testing.assert_array_equal(first, auroc_draws(score, bad, subject, repeats=50))
+    low, high = np.percentile(first, [2.5, 97.5])
+    assert [low, high] == pytest.approx(bootstrap_auroc(score, bad, subject, repeats=50))

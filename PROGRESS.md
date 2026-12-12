@@ -167,10 +167,11 @@ Run from `research/` after Phase 3 (PyTorch needs its own index:
 `uv pip install --python .venv/Scripts/python.exe torch==2.15.0+cpu --index-url https://download.pytorch.org/whl/cpu`):
 
 ```
-.venv/Scripts/python.exe -m pytest                 # 62 tests
+.venv/Scripts/python.exe -m pytest                 # 66 tests
 .venv/Scripts/python.exe features.py               # about 6 minutes
 .venv/Scripts/python.exe -m analysis.detector      # about 1.5 hours
 .venv/Scripts/python.exe -m analysis.temporal      # about 30 minutes
+.venv/Scripts/python.exe -m analysis.ablation      # about 4 minutes
 .venv/Scripts/python.exe -m analysis.rq2_report    # about 8 minutes
 .venv/Scripts/python.exe export_detector.py
 ```
@@ -190,6 +191,8 @@ Run from `research/` after Phase 3 (PyTorch needs its own index:
   training subject, at most 20 epochs (4 to 7 were used).
 - `analysis/rq2_report.py`: `results/rq2/rq2.md`, `all_results.csv`, and the
   head-to-head at equal data loss (`equal_loss.csv`).
+- `analysis/ablation.py`: the joint-identity ablation (below), added to
+  `rq2.md` and saved as `ablation.csv` and `within_joint.csv`.
 - `export_detector.py` and `detector_runtime.py`: the deployable logistic
   regression in `models/detector.json`, scored in plain Python (tested to match
   scikit-learn). Window features did not clearly help it, so it uses the 18
@@ -218,6 +221,22 @@ committed ones.
 - Most useful signals: angle acceleration, foreshortening and visibility. The
   joint itself also matters, because some joints (elbows) are bad far more
   often than others (hips).
+
+**How much of the gain comes from joint identity?** Little of it. The
+deployable logistic regression improves on visibility alone from AUROC 0.655
+to 0.789 (+0.134) and from 64.3% to 49.0% of bad frames let through at 20.0%
+discard (15.3 points fewer). Without the joint features it still reaches
+0.772 (0.755 to 0.793) and 49.4% (46.1% to 52.0%): it keeps 87% of the AUROC
+gain and 97% of the let-through gain, and its intervals overlap the full
+model's, so the joint adds no clear difference. Inside each joint, where
+knowing the joint can't help, the model still beats visibility: mean AUROC
+over the eight joints 0.737 (0.726 to 0.765) against 0.611 (0.581 to 0.646),
+with no overlap. The joint does carry real information on its own: a prior
+that only knows the joint, camera and exercise (AUROC 0.736, 56.3% let
+through) already beats visibility alone, and adding visibility to the joint
+does not clearly improve on it (0.725, 55.3%). So visibility tells us less
+than knowing which joint is being measured, and the detector's lead comes
+mainly from the geometric and motion features, not from the joint.
 
 ## Exceptions to the original team's rules
 
@@ -248,10 +267,9 @@ For the paper. Add to this list as they come up.
   1,024 video-joint biases are over 15° from the typical one); it is reported
   as a sensitivity analysis.
 
-- **The detector partly learns which joints are often bad.** The joint is a
-  feature, and elbows are bad far more often than hips, so part of the
-  detector's lead over visibility comes from knowing the joint. It is still a
-  fair comparison, because the app knows which joint it is measuring.
+- **The joint prior uses the camera, which the app doesn't know.** The
+  ablation's joint-only baseline uses joint, camera and exercise, so it is
+  slightly optimistic for the app. The deployable model uses only the joint.
 - **Model intervals overlap.** With 10 subjects, the 95% intervals are wide;
   comparing overlapping intervals is cautious and can miss real differences.
 
