@@ -129,3 +129,7 @@ The user asked for the squat target band on the movement gauge to sit lower. The
 ## 2026-12-12: TrustPose trust flags replace the verdict (Phase 7)
 
 The TrustPose study found the rule verdict unreliable (random forest on MediaPipe angles reached 61.5% balanced accuracy, DTW was at chance), while a rep joint's trusted-frame share from the detector predicted large ROM errors well (AUROC 0.776). So the app now shows range of motion and a Trusted/Unclear flag per rep instead of correct/incorrect. The detector runs in the browser (`trust.ts`, a copy of the research code) and only keypoints, ROM and trust flags reach the API. Therapist charts use Trusted reps only. The review queue and the clip upload are hidden behind code paths that still exist; clip upload is off by default (`CLIP_UPLOAD`). The classifier still runs so older data and tests keep working.
+
+## 2026-12-13: TrustPose as its own minimal app
+
+The fork now ships as TrustPose: sign-in, three patient screens and two clinician screens. Everything the research showed to be unreliable (the correct/incorrect verdict) or that this project does not need (admin, review queue, clip upload, custom exercises, demo, assistant) was removed, including their tables, in one cleanup migration. Roles are chosen at sign-up with no approval; to limit misuse, a clinician can only link existing patient accounts by email, and the patient sees and can remove each link. A consent checkbox is required at sign-up and its time is stored. The PhysioTrace MIT licence is kept and credited in the README.

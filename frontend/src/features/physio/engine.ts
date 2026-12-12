@@ -1,24 +1,8 @@
 export type BuiltinExercise = "squat" | "shoulder_abduction";
-// "custom" plans point at a therapist-defined exercise with a fitted template model.
-export type Exercise = BuiltinExercise | "custom";
+export type Exercise = BuiltinExercise;
 export type Point = { x: number; y: number; z: number; visibility: number };
 export type PoseFrame = { t: number; aspect_ratio?: number; points: Point[] };
-export type Evaluation = {
-  label: "correct" | "incorrect" | "inconclusive";
-  error_type: string | null;
-  confidence: number;
-  feedback: string;
-  model_version: string;
-};
-export interface RepClassifier {
-  classify(
-    exercise: BuiltinExercise,
-    frames: PoseFrame[],
-    threshold: number,
-  ): Evaluation;
-}
-export const MODEL_VERSION = "rules-1.2.0";
-// Rule thresholds. Keep in sync with backend/app/physio.py.
+// Rep-cutting thresholds: rest and move edges of the main joint angle.
 // MediaPipe treats visibility >= 0.5 as visible; the lite model often rates
 // knees and ankles 0.6-0.85 even when they are clearly in frame.
 export const RULES = {
@@ -27,8 +11,9 @@ export const RULES = {
   shoulder: { rest: 35, move: 40, peakMin: 70, peakMax: 130, asymmetry: 35 },
   minTempoMs: 1000,
   maxGapMs: 700,
-  // Resting pose kept before a rep so its replay shows the whole movement.
-  leadInMs: 3000,
+  // Resting pose kept before a rep. Short, so standing still does not pad the
+  // rep's trusted-frame share (the research reps start near the movement).
+  leadInMs: 500,
 } as const;
 
 // A movement is described by one primary joint angle. direction is +1 when the
@@ -77,46 +62,23 @@ export const SPECS: Record<BuiltinExercise, MovementSpec> = {
 
 const specOf = (x: BuiltinExercise | MovementSpec) =>
   typeof x === "string" ? SPECS[x] : x;
-// True when angle is at or beyond edge in the movement direction.
-const past = (spec: MovementSpec, angle: number, edge: number) =>
-  (angle - edge) * spec.direction >= 0;
 export const isResting = (spec: MovementSpec, angle: number) =>
   (angle - spec.rest) * spec.direction <= 0;
 export const isMovingAngle = (spec: MovementSpec, angle: number) =>
   (angle - spec.move) * spec.direction > 0;
 
-const isMoving = (spec: MovementSpec, frame: PoseFrame) => {
-  const { angle, quality } = measureSpec(spec, frame.points, frame.aspect_ratio);
-  return quality >= RULES.visible && isMovingAngle(spec, angle);
-};
-
-// Classify from two resting frames before movement, as the segmenter always
-// did. A longer replay lead-in therefore never changes tempo or duration checks.
-export function trimLeadIn(
-  movement: BuiltinExercise | MovementSpec,
-  frames: PoseFrame[],
-) {
-  const spec = specOf(movement);
-  const first = frames.findIndex((f) => isMoving(spec, f));
-  return first > 2 ? frames.slice(first - 2) : frames;
-}
-
-// Map mean joint visibility to a tracking confidence: 0.7+ is fully trusted,
-// 0.62 reaches the default 0.8 threshold, 0.5 stays uncertain.
-export const trackingConfidence = (visibility: number) =>
-  Math.max(0, Math.min(1, (visibility - 0.3) / 0.4));
 export const EXERCISES = {
   squat: {
     name: "Bodyweight squat",
     short: "Squat",
     focus: "Lower body · Control",
     instruction:
-      "Stand side-on to the camera with your feet, hips and shoulders visible. Use the comfortable range prescribed by your therapist.",
+      "Stand side-on to the camera with your feet, hips and shoulders visible. Use the comfortable range your clinician prescribed.",
     steps: [
       "Place the camera at hip height, 2 to 3 metres away, and stand side-on so your whole body is in view.",
       "Stand tall with feet hip-width apart and knees straight.",
       "Push your hips back and bend your knees as if sitting into a chair. Keep your chest up and heels down.",
-      "Lower until your thighs are about halfway to level with the floor, into the target band on the gauge. Never push past what is comfortable.",
+      "Lower until your thighs are about halfway to level with the floor. Never push past what is comfortable.",
       "Stand back up slowly until your knees are straight. Take about two seconds for the whole rep.",
     ],
   },
@@ -125,7 +87,7 @@ export const EXERCISES = {
     short: "Shoulder raise",
     focus: "Upper body · Mobility",
     instruction:
-      "Face the camera with both arms in view. Raise your arms out to the sides within your prescribed range, then lower slowly.",
+      "Face the camera with both arms in view. Raise your arms out to the sides within the range your clinician prescribed, then lower slowly.",
     steps: [
       "Place the camera at chest height, 2 to 3 metres away, and face it so your head, arms and hips are in view.",
       "Stand tall with your arms relaxed by your sides and palms facing in.",
@@ -177,121 +139,6 @@ export function measureSpec(spec: MovementSpec, points: Point[], aspect = 1) {
 export function measure(exercise: BuiltinExercise, points: Point[], aspect = 1) {
   return measureSpec(SPECS[exercise], points, aspect);
 }
-
-// Drop lead-in frames recorded before the video started (cutMs, relative to
-// the first frame), keeping at least the two resting frames before movement.
-export function alignLeadIn(
-  movement: BuiltinExercise | MovementSpec,
-  frames: PoseFrame[],
-  cutMs: number,
-): PoseFrame[] {
-  const spec = specOf(movement);
-  const first = frames.findIndex((f) => isMoving(spec, f));
-  const limit = first > 2 ? first - 2 : 0;
-  let start = 0;
-  while (start < limit && frames[start].t < cutMs) start++;
-  if (!start) return frames;
-  const t0 = frames[start].t;
-  return frames.slice(start).map((f) => ({ ...f, t: f.t - t0 }));
-}
-
-export const ruleClassifier: RepClassifier = {
-  classify(exercise, allFrames, threshold = 0.8) {
-    const frames = trimLeadIn(exercise, allFrames);
-    const result = (
-      label: Evaluation["label"],
-      error_type: string | null,
-      confidence: number,
-      feedback: string,
-    ): Evaluation => ({
-      label,
-      error_type,
-      confidence: Math.round(confidence * 1000) / 1000,
-      feedback,
-      model_version: MODEL_VERSION,
-    });
-    if (
-      frames.length < 6 ||
-      frames.some((f, i) => i > 0 && f.t <= frames[i - 1].t)
-    ) {
-      return result(
-        "inconclusive",
-        "tracking",
-        0,
-        "We need a complete, clearly tracked repetition.",
-      );
-    }
-    const duration = frames.at(-1)!.t - frames[0].t;
-    const values = frames.map((f) =>
-      measure(exercise, f.points, f.aspect_ratio),
-    );
-    let quality = trackingConfidence(
-      values.reduce((s, v) => s + v.quality, 0) / values.length,
-    );
-    if (
-      duration < 600 ||
-      duration > 15000 ||
-      Math.min(...values.map((v) => v.quality)) < 0.2 ||
-      frames.some((f, i) => i > 0 && f.t - frames[i - 1].t > RULES.maxGapMs)
-    )
-      quality = Math.min(quality, 0.5);
-    if (quality < threshold)
-      return result(
-        "inconclusive",
-        "tracking",
-        quality,
-        "Keep your whole body visible. Your therapist can review this rep.",
-      );
-    const angles = values.map((v) => v.angle);
-    const { squat, shoulder } = RULES;
-    const complete =
-      exercise === "squat"
-        ? angles[0] >= squat.rest &&
-          angles.at(-1)! >= squat.rest &&
-          Math.min(...angles) < squat.move
-        : angles[0] <= shoulder.rest &&
-          angles.at(-1)! <= shoulder.rest &&
-          Math.max(...angles) > shoulder.move;
-    let error: string | null = null,
-      feedback = "";
-    if (exercise === "squat") {
-      const depth = Math.min(...angles);
-      if (depth > squat.depthMax || depth < squat.depthMin)
-        error = "range_of_motion";
-      feedback =
-        "Try the comfortable squat depth prescribed by your therapist.";
-    } else {
-      const height = Math.max(...angles);
-      if (height < shoulder.peakMin || height > shoulder.peakMax)
-        error = "range_of_motion";
-      feedback =
-        "Raise your arms to the height prescribed by your therapist, then lower slowly.";
-      if (Math.max(...values.map((v) => v.asymmetry)) > shoulder.asymmetry) {
-        error = "uneven_movement";
-        feedback = "Move both arms together within your prescribed range.";
-      }
-    }
-    if (!complete)
-      return result(
-        "inconclusive",
-        "incomplete",
-        Math.min(quality, 0.6),
-        "Return to the starting position to finish a full rep.",
-      );
-    if (duration < RULES.minTempoMs) {
-      error = "tempo";
-      feedback = "Slow down and move smoothly through the repetition.";
-    }
-    return error
-      ? result("incorrect", error, quality, feedback)
-      : result(
-          "correct",
-          null,
-          quality,
-          "Good control. That repetition counts.",
-        );
-  },
-};
 
 // Distance check from torso length (shoulder to hip), in frame heights. It stays
 // about the same facing the camera, side-on, seated, or mid-squat, unlike the
@@ -345,59 +192,6 @@ export function autoStart(
   if (now - readySince >= holdMs && now >= resumeAt)
     return { readySince: 0, start: true };
   return { readySince, start: false };
-}
-
-// Where a joint angle sits on the movement gauge beside the camera.
-// position runs 0 (resting) to 1 (furthest shown); the target band is the
-// range that counts, taken from the spec so the gauge matches the classifier.
-export type MovementZone = "rest" | "approach" | "target" | "over";
-
-const CUES: Record<BuiltinExercise | "custom", Record<MovementZone, string>> = {
-  squat: {
-    rest: "Lower when you are ready",
-    approach: "Go a little lower",
-    target: "Good depth. Stand up slowly",
-    over: "That is deep enough. Come up a little",
-  },
-  shoulder_abduction: {
-    rest: "Raise your arms when ready",
-    approach: "Raise a little higher",
-    target: "Good height. Lower slowly",
-    over: "High enough. Lower a little",
-  },
-  custom: {
-    rest: "Start when you are ready",
-    approach: "Keep going a little further",
-    target: "Good range. Return slowly",
-    over: "That is far enough. Ease back a little",
-  },
-};
-
-export function movementProgress(
-  movement: BuiltinExercise | MovementSpec,
-  angle: number,
-) {
-  const spec = specOf(movement);
-  const { from, to } = spec.gauge;
-  const at = (a: number) =>
-    Math.max(0, Math.min(1, (a - from) / (to - from)));
-  const zone: MovementZone =
-    past(spec, angle, spec.bandEnd) && angle !== spec.bandEnd
-      ? "over"
-      : past(spec, angle, spec.bandStart)
-        ? "target"
-        : past(spec, angle, spec.rest) && angle !== spec.rest
-          ? "approach"
-          : "rest";
-  const cue =
-    CUES[typeof movement === "string" ? movement : "custom"][zone];
-  return {
-    position: at(angle),
-    bandStart: at(spec.bandStart),
-    bandEnd: at(spec.bandEnd),
-    zone,
-    cue,
-  };
 }
 
 export class RepSegmenter {
@@ -487,7 +281,7 @@ export function drawSkeleton(
   height: number,
 ) {
   ctx.clearRect(0, 0, width, height);
-  ctx.strokeStyle = "#b7f99b";
+  ctx.strokeStyle = "#5eead4";
   ctx.lineWidth = 3;
   ctx.lineCap = "round";
   for (const [a, b] of CONNECTIONS) {
@@ -497,7 +291,7 @@ export function drawSkeleton(
     ctx.lineTo(points[b].x * width, points[b].y * height);
     ctx.stroke();
   }
-  ctx.fillStyle = "#f6ffef";
+  ctx.fillStyle = "#ffffff";
   for (const i of [11, 12, 13, 14, 15, 16, 23, 24, 25, 26, 27, 28]) {
     if (points[i].visibility < 0.35) continue;
     ctx.beginPath();

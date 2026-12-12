@@ -1,5 +1,5 @@
 {
-  "name": "web",
+  "name": "trustpose-web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -9,7 +9,7 @@
     "prebuild": "node scripts/prepare-pose.mjs",
     "build": "next build",
     "typecheck": "tsc --noEmit",
-    "test": "node --test src/features/physio/engine.test.ts src/features/physio/template.test.ts src/features/physio/trim.test.ts src/features/physio/setup-prompt.test.ts src/features/physio/trust.test.ts src/lib/site-origin.test.ts",
+    "test": "node --test src/features/physio/engine.test.ts src/features/physio/setup-prompt.test.ts src/features/physio/trust.test.ts src/features/trustpose/summary.test.ts",
     "pose:setup": "node scripts/prepare-pose.mjs"
   },
   "dependencies": {

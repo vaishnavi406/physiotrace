@@ -12,6 +12,7 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 5. RQ4, lying down | Done (COCO proxy and REHAB24-6 push-ups) |
 | 6. RQ3, does filtering help? | Done (DTW negative result, random forest main result) |
 | 7. Integrate into the app | Done |
+| 7b. TrustPose redesign (minimal app) | Done, screenshots wait for Supabase keys |
 | 8. Paper outputs | Not started |
 
 **Research is frozen (2026-12-12).** The research analyses in `research/` are
@@ -666,6 +667,44 @@ fixture uses the same height.
 local database). It was compared line by line with the current
 `record_care_rep`. Tracking-loss logging per session (decision 7) was left out
 to keep this phase to the user's six points.
+
+## Phase 7b: TrustPose redesign
+
+The app was cut down to TrustPose's own minimal product (plan approved by the
+user on 2026-12-13). Research and detector logic are unchanged.
+
+**Kept:** one sign-in page (email and password, role and a required consent
+box at sign-up), patient Home / Session / Summary, clinician Patients and
+Patient detail (ROM chart from Trusted reps, recent sessions with "Data trust:
+n of m reps", assign and edit exercises), the browser detector and its fixture
+test.
+
+**Removed:** the admin console, review queue, correct/incorrect verdict (UI,
+browser classifier, backend classifier and database columns), clip upload and
+storage, custom exercises and their offline trainer (`ml/` except the trust
+fixture), the demo, Google sign-in, the AI assistant, the template's `notes`,
+`profiles` and `ai_usage` tables, and the old docs and screenshots.
+
+**Changed on purpose:**
+- Rep cutting keeps at most 0.5 s of standing still before a rep (was 3 s, only
+  needed for the old video replay). Long still lead-ins padded a rep's
+  trusted-frame share and could hide Unclear reps.
+- Role values are `patient` and `clinician`; columns `therapist_id` became
+  `clinician_id`.
+- A clinician adds a patient by email; only patient accounts are found, the
+  patient sees "Your clinician: …" on Home and can remove the link.
+- Consent: `care_profiles.consent_at` stores when the person agreed. The
+  database refuses a sign-up without it.
+
+**Database:** one migration, `20261213010000_trustpose_cleanup.sql`. Earlier
+migrations are unchanged, so an existing database upgrades with this file.
+
+**Check it**
+```
+cd frontend && npm test && npm run typecheck     # 18 tests
+cd backend && uv run pytest                      # 24 tests
+cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
+```
 
 ## Exceptions to the original team's rules
 
