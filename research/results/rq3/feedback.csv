@@ -1,0 +1,12 @@
+setting,row,abstention,abstention_low,abstention_high,false_alarm,false_alarm_low,false_alarm_high,missed_error,missed_error_low,missed_error_high,balanced_accuracy,balanced_accuracy_low,balanced_accuracy_high
+main,mocap angles,0.0000,0.0000,0.0000,0.4857,0.4098,0.5635,0.5321,0.4435,0.6161,0.4911,0.4638,0.5244
+main,"MediaPipe, all frames",0.0000,0.0000,0.0000,0.5215,0.4502,0.5919,0.4339,0.3606,0.4926,0.5223,0.4899,0.5597
+main,visibility >= 0.7,0.1022,0.0680,0.1383,0.5144,0.4577,0.5779,0.4747,0.3623,0.5417,0.5054,0.4815,0.5411
+main,"detector, equal data loss",0.0109,0.0042,0.0184,0.4869,0.4226,0.5362,0.4511,0.3897,0.5170,0.5310,0.5090,0.5569
+main,visibility-weighted DTW,0.1022,0.0680,0.1383,0.4747,0.3726,0.5603,0.4691,0.3631,0.5508,0.5281,0.5017,0.5593
+main,detector-weighted DTW,0.0109,0.0042,0.0184,0.5329,0.4532,0.5994,0.4358,0.3532,0.5022,0.5156,0.4824,0.5526
+equal abstention,"MediaPipe, all frames",0.1126,0.0770,0.1541,0.5061,0.4317,0.5761,0.4276,0.3468,0.4821,0.5331,0.4977,0.5718
+equal abstention,visibility >= 0.7,0.1126,0.0770,0.1541,0.5307,0.4556,0.6057,0.4443,0.3521,0.5086,0.5125,0.4798,0.5501
+equal abstention,"detector, equal data loss",0.1154,0.0759,0.1567,0.4553,0.4139,0.4935,0.4641,0.4071,0.5171,0.5403,0.5145,0.5673
+equal abstention,visibility-weighted DTW,0.1126,0.0770,0.1541,0.4847,0.3859,0.5788,0.4499,0.3465,0.5216,0.5327,0.4992,0.5701
+equal abstention,detector-weighted DTW,0.1154,0.0759,0.1567,0.5388,0.4315,0.6294,0.4201,0.3242,0.4994,0.5205,0.4909,0.5512

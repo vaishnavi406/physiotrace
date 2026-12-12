@@ -10,7 +10,8 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 3. RQ1, is visibility honest? | Done |
 | 4. RQ2, a better detector | Done |
 | 5. RQ4, lying down | Done (COCO proxy and REHAB24-6 push-ups) |
-| 6 to 8 | Not started |
+| 6. RQ3, does filtering help? | In progress: DTW scorer done (negative result), random forest next |
+| 7 to 8 | Not started |
 
 ## Setup (once)
 
@@ -364,6 +365,89 @@ on COCO and is higher on push-ups. The practical problem is that a horizontal
 body simply gives more bad frames, and on head-on push-ups the geometric
 detector adds nothing over visibility.
 
+## Phase 6: RQ3, does filtering help?
+
+The question: do bad MediaPipe frames cause wrong exercise feedback (a correct
+rep called incorrect, or an incorrect rep called correct), and do visibility
+0.7 or the detector reduce it at equal data loss? Labels: REHAB24-6's
+correctness label per rep. Each rep is scored once per camera (2,114 rep
+views: 1,116 correct, 998 incorrect).
+
+**Rep trust rule (also the app's default).** A joint-frame is trusted when the
+detector's score is below the threshold in `models/detector.json` (0.267). A
+rep is **Unclear** (no feedback given) when fewer than 50% of its joint-frames
+are trusted. The 50% default is `UNCLEAR_BELOW` in `research/config.py`;
+Phase 7 uses the same rule and default.
+
+### Part 1: DTW template scorer (negative result)
+
+`research/dtw.py` ports the DTW rep scoring from the original TrustPose
+prototype (`d:/rehab1`, commit f887a5c, `rehab/scoring.py`): resample to 100
+points, exact DTW with the same tie order, distance = mean difference in
+degrees along the path. It runs many pairs at once in numpy, so research needs
+no fastdtw. `tests/test_dtw.py` checks the port against values saved from the
+original code (`tests/fixtures/dtw_original.json`, made by
+`tests/fixtures/make_dtw_fixture.py` in the original project's venv).
+
+Run from `research/` after Phase 4:
+
+```
+.venv/Scripts/python.exe -m analysis.feedback          # about 15 minutes, 10 processes
+.venv/Scripts/python.exe -m analysis.feedback_joints   # about 5 minutes
+```
+
+- **Scorer:** a rep's distance is the mean over the 8 joints of the DTW
+  distance to the nearest reference. References: each training subject's most
+  typical correct rep (the original `pick_reference` rule) for the same
+  exercise, camera, side and view; never one from the rep's own subject. The
+  "incorrect" threshold per exercise and camera has the best balanced accuracy
+  on the training subjects' reps.
+- **Strict leave one subject out.** The detector (same 18 features and
+  pipeline as `detector.json`) is refit without the held-out subject, and the
+  training subjects' own frames are scored by fits that also leave them out
+  (90 fits, cached in `cache/phase6/nested_scores.npz`). Its frame cutoff
+  drops the same share of training frames as visibility < 0.7 (20.0%); the
+  per-fold cutoffs are 0.252 to 0.276. Only the Unclear rule's 0.267 comes
+  from all subjects.
+- **Rows:** mocap angles (upper bound); MediaPipe, all frames; visibility
+  >= 0.7; detector at equal data loss; visibility-weighted DTW; detector-weighted
+  DTW (each point's difference weighted by visibility or 1 - detector score).
+  All at 10 FPS on the same usable frames.
+- **Equal abstention:** abstaining alone lowers wrong feedback, so every row
+  except mocap is also scored when it abstains on the same 11% of reps, those
+  with the lowest mean visibility or mean detector trust.
+- Writes `results/rq3/feedback.md` (and `feedback.csv`,
+  `feedback_by_group.csv`, `feedback_separability.csv`,
+  `feedback_push_ups.csv`) and `results/rq3/feedback_joints.md`.
+
+To check it worked: those files match the committed ones.
+
+### Findings, part 1 (DTW)
+
+- **Template DTW against other subjects' correct reps does not separate
+  correct from incorrect reps on REHAB24-6, even on mocap angles.** Balanced
+  accuracy with mocap angles is 49.1% (46.4% to 52.4%), at chance, and no row
+  is clearly better: MediaPipe 52.2%, visibility 0.7 50.5%, detector 53.1%,
+  visibility-weighted 52.8%, detector-weighted 51.6%, all with overlapping
+  intervals. The same at equal abstention (51.3% to 54.0%).
+- **The distance itself carries little signal.** AUROC of the distance for
+  spotting incorrect reps is 0.526 (0.481 to 0.577) on mocap angles. It works
+  only for push-ups (0.86 and 0.81 by camera) and a little for arm VW (0.64
+  side-on). For squats and lunges it is below 0.5: incorrect reps are closer
+  to the references than correct ones.
+- **No single joint rescues it** (`feedback_joints.md`): one joint's distance
+  on mocap angles gives AUROC 0.34 to 0.70 outside push-ups (up to 0.85 there).
+  REHAB24-6's mistakes mostly do not show up as 2D angle curves that differ
+  from other people's correct reps.
+- So with this scorer, bad frames cannot be shown to cause wrong feedback: the
+  scorer is wrong about as often on perfect angles.
+- **Exploratory, push-ups only** (chosen after seeing the results; 192 rep
+  views, 9 subjects): balanced accuracy 77.4% (69.3% to 86.0%) on mocap angles
+  against 69.2% (55.6% to 84.8%) for MediaPipe, mostly from more false alarms
+  (31.5% against 15.2%). Visibility 0.7 gives 71.7% (abstaining on 20.8% of
+  push-up reps), detector filtering 66.6%, detector-weighted DTW 77.0% (65.7%
+  to 90.5%). The intervals all overlap, so there is no clear difference.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or
@@ -419,6 +503,15 @@ For the paper. Add to this list as they come up.
   movement, arms bearing weight, the body close to the floor). They are prone
   and active, not a supine exercise.
 - **9 subjects per group**, and not the same nine, so the intervals are wide.
+
+### Feedback scoring (Phase 6)
+
+- **REHAB24-6 correctness labels are per rep and do not say what the mistake
+  was,** so a scorer cannot be checked against the kind of error.
+- **One threshold, 0.267, was set on all 10 subjects.** It only decides which
+  reps are Unclear; everything else is refit per fold.
+- **The push-ups analysis is exploratory,** picked after seeing that DTW works
+  only there.
 
 ### Wrong-person cutoff (rule frozen on 2026-12-10)
 

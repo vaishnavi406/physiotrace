@@ -1,0 +1,7 @@
+row,distance_auroc,distance_auroc_low,distance_auroc_high,abstention,abstention_low,abstention_high,false_alarm,false_alarm_low,false_alarm_high,missed_error,missed_error_low,missed_error_high,balanced_accuracy,balanced_accuracy_low,balanced_accuracy_high
+mocap angles,0.8323,0.7401,0.9345,0.0000,0.0000,0.0000,0.1522,0.0625,0.2265,0.3000,0.1277,0.4773,0.7739,0.6926,0.8605
+"MediaPipe, all frames",0.8296,0.6737,0.9709,0.0000,0.0000,0.0000,0.3152,0.1250,0.4674,0.3000,0.0641,0.5439,0.6924,0.5558,0.8479
+visibility >= 0.7,0.8314,0.7082,0.9560,0.2083,0.1198,0.3056,0.2785,0.1333,0.4118,0.2877,0.0000,0.5445,0.7169,0.5753,0.8825
+"detector, equal data loss",0.7377,0.5883,0.8995,0.0052,0.0000,0.0143,0.3077,0.0857,0.5090,0.3600,0.0982,0.6227,0.6662,0.5340,0.8204
+visibility-weighted DTW,0.7917,0.6272,0.9473,0.2083,0.1198,0.3056,0.2532,0.1022,0.3971,0.2466,0.0328,0.4391,0.7501,0.6346,0.8822
+detector-weighted DTW,0.8262,0.6768,0.9642,0.0052,0.0000,0.0143,0.2308,0.0375,0.4108,0.2300,0.0543,0.3864,0.7696,0.6572,0.9052
