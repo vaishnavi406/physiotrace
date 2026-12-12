@@ -76,7 +76,7 @@ def clear_overrides():
 
 
 def session_row(ended: str | None = None) -> list[dict]:
-    return [{"id": "s1", "ended_at": ended, "started_at": NOW, "exercise_prescriptions": {"exercise": "squat"}}]
+    return [{"id": "s1", "ended_at": ended, "started_at": NOW, "exercise": "squat"}]
 
 
 # ---------- auth and roles ----------
@@ -206,10 +206,11 @@ def test_no_reps_after_the_session_ends_or_after_two_hours() -> None:
 
 
 def test_session_summary_lists_reps_without_keypoints() -> None:
-    db = FakeDb("patient", {"exercise_sessions?": [{"id": "s1", "prescription": {"exercise": "squat"}}],
+    db = FakeDb("patient", {"exercise_sessions?": [{"id": "s1", "exercise": "squat", "prescription_id": None}],
                             "exercise_reps?": [{"id": "r1", "rom": 81.0, "trusted": False}]})
     data = db.client().get(f"/physio/sessions/{uuid4()}").json()
     assert data["reps"][0]["trusted"] is False
+    assert data["session"]["exercise"] == "squat"  # kept when the prescription is deleted
     assert "frames" not in db.paths("exercise_reps?")[0]
     assert FakeDb("patient").client().get(f"/physio/sessions/{uuid4()}").status_code == 404
 

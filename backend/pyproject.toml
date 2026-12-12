@@ -13,7 +13,10 @@ dependencies = [
 ]
 
 [dependency-groups]
-dev = ["pytest"]
+dev = [
+    "psycopg[binary]>=3.3.10",
+    "pytest",
+]
 
 [tool.uv]
 package = false

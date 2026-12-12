@@ -718,6 +718,21 @@ cd backend && uv run pytest                      # 24 tests
 cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
 ```
 
+### 2026-12-13 follow-ups
+
+- **Account deletion** (`20261213030000_account_deletion.sql`): deleting a
+  patient deletes all their data; deleting a clinician deletes only their links
+  and prescriptions, and patients keep every measurement. Three database tests in
+  `backend/tests/test_account_deletion.py` (rolled back, skipped without
+  `SUPABASE_DB_URL`). `psycopg[binary]` is a new dev-only dependency for them.
+- **Unclear hint** is now "Tracking was unclear. Make sure your whole body is
+  visible and the room is well lit." (one constant, on the session screen and
+  the summary).
+- **The 8° squat counted as Trusted** was a real REHAB24-6 rep (PM_029 rep 7,
+  mostly one knee) measured correctly; the counter and the ROM report chose
+  different knees. Details, ground-truth ROM table (`scripts/rep_rom_floor.py`)
+  and a proposed minimum-ROM rule are in `docs/decisions.md`; not applied yet.
+
 ## Exceptions to the original team's rules
 
 - **CPU-only PyTorch, research only.** AGENTS.md says ML uses CUDA PyTorch or

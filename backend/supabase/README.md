@@ -44,5 +44,14 @@ written by the API with the secret key through `record_care_rep`. Links are made
 and removed only through `add_patient_by_email` and `remove_my_clinician`.
 Nothing can be deleted directly.
 
-Deleting an account that already has a link, plan or session is refused by the
-foreign keys (inherited from PhysioTrace); remove its rows first.
+## Deleting an account
+
+`20261213030000_account_deletion.sql` (delete the user in Authentication > Users):
+
+- **Patient:** their profile, links, prescriptions, sessions and reps are deleted.
+- **Clinician:** only their links and the prescriptions they created are deleted.
+  The patient keeps every session and rep; those rows just lose the pointer to
+  the deleted prescription. Sessions store their own exercise for this reason.
+
+`backend/tests/test_account_deletion.py` checks both cases against the database
+in a transaction that is rolled back (skipped when `SUPABASE_DB_URL` is unset).

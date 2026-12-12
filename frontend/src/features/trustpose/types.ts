@@ -16,7 +16,7 @@ export type Prescription = {
 export type Rep = {
   id: string;
   session_id: string;
-  prescription_id: string;
+  prescription_id: string | null; // null once the clinician who prescribed it is deleted
   patient_id: string;
   exercise: Exercise;
   exercise_day: string;

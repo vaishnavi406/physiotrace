@@ -141,3 +141,33 @@ The app now keeps at most 0.5 s of standing still before a rep (was 3 s, which o
 ## 2026-12-13: Next.js 16.4.4 to 16.4.6
 
 `npm audit` reported seven Next.js advisories for versions up to 16.4.4. Upgraded to 16.4.6, the newest patch release on the same 16.4 line; `npm audit` now reports no vulnerabilities.
+
+## 2026-12-13: The 8° squat counted as Trusted (investigation; proposal not applied)
+
+**What happened.** During the end-to-end check, the test video included REHAB24-6 recording PM_029 (camera 17) cropped so the feet touch the bottom edge. One rep was saved as 8°, Trusted. A rerun with a temporary account stored the keypoints, and the rep was matched to the ground truth by its knee-angle curve. It is REHAB24-6 rep 7 of PM_029, labelled incorrect: the subject bends mainly the right knee and keeps the left leg almost straight. The right knee bottoms out at about 133°.
+
+| | Left knee range | Right knee range |
+|---|---|---|
+| Ground truth (motion capture, 2D) | 8.3° | 35.9° |
+| App, rerun | 9.2° | 35.3° |
+
+Three reruns reported 35° (right knee); the first run reported 8° (left knee). Both values match the ground truth for their knee. So the detector did not miss a bad measurement, and nothing changes in the detector or its thresholds.
+
+**Cause: two app rules choose the knee differently.**
+- The rep counter follows the more visible knee frame by frame. A rep starts when that angle drops from resting (155° or more) below 145° and ends after 2 resting frames; it needs at least 6 frames (0.6 s at 10 FPS). There is no depth or minimum-ROM check, so a dip of about 10° to 15° counts. (The 50° to 115° depth band in `RULES` belonged to the removed verdict and is unused.)
+- The reported ROM comes from the knee with the higher trusted-frame share (`repTrust`, `combine: "visible"`). In the first run that was the almost straight left knee.
+
+**Ground-truth ROM of every REHAB24-6 rep** (`scripts/rep_rom_floor.py`, camera 17, reps with correct motion capture):
+
+| Exercise | Reps | Larger side, min | Larger side, 5th pct | Smaller side, min | Mean of sides, min |
+|---|---|---|---|---|---|
+| Squat, correct | 130 | 28° | 31° | 1° | 17° |
+| Squat, incorrect | 61 | 16° | 47° | 7° | 12° |
+| Arm abduction, correct | 90 | 88° | 94° | 1° | 45° |
+| Arm abduction, incorrect | 88 | 63° | 86° | 0° | 33° |
+
+In 2D one knee of a correct squat can show almost no range (hidden or foreshortened), while the larger side always moves at least 28°. So a minimum ROM that keeps every correct squat cannot block rep 7 (its larger side is 36°); its "8°" came from reporting the straight leg, not from a tiny movement.
+
+**Proposal (needs approval):**
+1. Count a rep only if it reaches a per-exercise minimum ROM, measured on the side that moved most: squat 25° (below the 28° of every correct REHAB24-6 squat), shoulder abduction 40° on the mean of both shoulders as the app measures it (below the 45° of every correct one; REHAB24-6 raises one arm, so for two arms this floor is cautious). This blocks small dips and wobble, not shallow real attempts.
+2. Report a squat rep's ROM and trust from the knee with the larger range, so a one-sided squat is not shown as 8°. This changes which joint's existing values are reported, not the detector or its threshold.

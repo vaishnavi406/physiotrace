@@ -179,8 +179,7 @@ async def start_session(data: SessionInput, ctx: Context) -> object:
 async def session_summary(session_id: UUID, ctx: Context) -> dict:
     """Summary: the session, its exercise and its reps (without keypoints)."""
     await ctx.profile()
-    rows = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}"
-                                 "&select=*,prescription:exercise_prescriptions(exercise,daily_target)")
+    rows = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}&select=*")
     if not rows:
         raise HTTPException(404, "Session not found.")
     reps = await ctx.call("GET", f"/rest/v1/exercise_reps?session_id=eq.{session_id}"
@@ -198,7 +197,7 @@ async def finish_session(session_id: UUID, ctx: Context) -> object:
 async def submit_rep(session_id: UUID, data: RepInput, ctx: Context, response: Response) -> object:
     await ctx.profile("patient")
     sessions = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}&patient_id=eq.{ctx.user['id']}"
-                                     "&select=*,exercise_prescriptions(exercise)")
+                                     "&select=*")
     if not sessions:
         raise HTTPException(404, "Session not found.")
     session = sessions[0]
@@ -215,7 +214,7 @@ async def submit_rep(session_id: UUID, data: RepInput, ctx: Context, response: R
         raise HTTPException(409, "Start a new session after two hours.")
     saved = first(await ctx.call("POST", "/rest/v1/rpc/record_care_rep", {
         "p_patient": ctx.user["id"], "p_session": str(session_id), "p_client_id": str(data.client_rep_id),
-        "p_exercise": session["exercise_prescriptions"]["exercise"],
+        "p_exercise": session["exercise"],
         "p_frames": [f.model_dump() for f in data.frames], "p_trust": data.trust.model_dump(),
     }, service=True))
     return {key: value for key, value in saved.items() if key not in ("frames", "joint_trust")}

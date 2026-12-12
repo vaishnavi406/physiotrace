@@ -17,4 +17,4 @@ export function summarize(reps: Pick<Rep, "trusted" | "rom">[]): SessionSummary 
   };
 }
 
-export const UNCLEAR_REASON = "Tracking was poor. Move so your whole body is visible.";
+export const UNCLEAR_REASON = "Tracking was unclear. Make sure your whole body is visible and the room is well lit.";

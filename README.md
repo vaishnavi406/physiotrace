@@ -18,7 +18,8 @@ Built on PhysioTrace (MIT).
 
 - **Patients** sign up, see today's exercises, and start a session. The camera
   view shows their skeleton, the rep count and the last rep's ROM. When a rep
-  is Unclear they get one hint: "Move so your whole body is visible." After
+  is Unclear they get one hint: "Tracking was unclear. Make sure your whole
+  body is visible and the room is well lit." After
   Finish they see a summary of every rep.
 - **Clinicians** sign up, add patients by the email the patient signed up with,
   assign and edit exercises (bodyweight squat, standing shoulder abduction),

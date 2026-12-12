@@ -23,13 +23,14 @@ import { setupPrompt } from "@/features/physio/setup-prompt";
 import { repTrust, type RepTrust } from "@/features/physio/trust";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
+import { UNCLEAR_REASON } from "./summary";
 import { TrustBadge } from "./trust-badge";
 
 const READY_HOLD_MS = 2000;
 const ERROR_PAUSE_MS = 3000;
-export const UNCLEAR_HINT = "Move so your whole body is visible.";
+export const UNCLEAR_HINT = UNCLEAR_REASON;
 
-type SessionInfo = { session: { id: string; ended_at: string | null; prescription: { exercise: Exercise } } };
+type SessionInfo = { session: { id: string; ended_at: string | null; exercise: Exercise } };
 
 export function cameraErrorMessage(error: unknown): string {
   const name = error instanceof Error ? error.name : "";
@@ -54,7 +55,7 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
       ({ session }) =>
         session.ended_at
           ? router.replace("/patient/summary/" + sessionId)
-          : setExercise(session.prescription.exercise),
+          : setExercise(session.exercise),
       (e) => setError(e instanceof Error ? e.message : "This session could not be loaded."),
     );
   }, [api, router, sessionId]);

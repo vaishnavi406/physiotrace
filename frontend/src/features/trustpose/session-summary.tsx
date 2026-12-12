@@ -8,7 +8,7 @@ import { summarize, UNCLEAR_REASON } from "./summary";
 import { TrustBadge } from "./trust-badge";
 import type { Rep } from "./types";
 
-type Data = { session: { prescription: { exercise: Exercise } }; reps: Rep[] };
+type Data = { session: { exercise: Exercise }; reps: Rep[] };
 
 // Summary after Finish: reps done, ROM per rep, and how many were Unclear.
 export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
@@ -27,7 +27,7 @@ export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
   return (
     <>
       <h1>Session summary</h1>
-      <p className="muted">{EXERCISES[data.session.prescription.exercise].name}</p>
+      <p className="muted">{EXERCISES[data.session.exercise].name}</p>
       <div className="metrics">
         <div className="metric">
           <span className="metric-label">Reps done</span>
