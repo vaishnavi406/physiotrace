@@ -1,0 +1,19 @@
+error,threshold,camera,bad_share,auroc
+main,5,both,0.4245,0.6007
+main,5,c17,0.4090,0.6187
+main,5,c18,0.4404,0.5789
+main,10,both,0.1741,0.6557
+main,10,c17,0.1620,0.6683
+main,10,c18,0.1865,0.6410
+main,15,both,0.0868,0.7078
+main,15,c17,0.0729,0.7156
+main,15,c18,0.1009,0.6911
+per-video bias,5,both,0.3034,0.6148
+per-video bias,5,c17,0.2918,0.6168
+per-video bias,5,c18,0.3152,0.6101
+per-video bias,10,both,0.1283,0.6746
+per-video bias,10,c17,0.1162,0.6739
+per-video bias,10,c18,0.1405,0.6707
+per-video bias,15,both,0.0694,0.7238
+per-video bias,15,c17,0.0573,0.7299
+per-video bias,15,c18,0.0817,0.7098

@@ -7,7 +7,8 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 0. Explore | Done |
 | 1. Extract MediaPipe keypoints | Done |
 | 2. Angles and per-frame error | Done |
-| 3 to 8 | Not started |
+| 3. RQ1, is visibility honest? | Done |
+| 4 to 8 | Not started |
 
 ## Setup (once)
 
@@ -77,7 +78,7 @@ ends with `failed=0`, and the two results files match the numbers below.
 Run from `research/` after Phase 1:
 
 ```
-.venv/Scripts/python.exe -m pytest              # 36 tests
+.venv/Scripts/python.exe -m pytest              # 44 tests
 .venv/Scripts/python.exe build_table.py         # about 15 s
 .venv/Scripts/python.exe plot_angles.py
 ```
@@ -116,6 +117,46 @@ three plots match the committed ones.
   tracking failure: camera 18 right elbow in PM_013 has a bias of 122° with
   visibility 0.02. 27 of 1,024 video-joint biases are more than 15° from their
   joint and camera's typical bias. See the limitation below.
+
+## Phase 3: RQ1, is visibility honest?
+
+Run from `research/` after Phase 2:
+
+```
+.venv/Scripts/python.exe -m analysis.calibration     # about 15 minutes
+```
+
+- `metrics.py`: AUROC (ties count half), a bootstrap over subjects for its
+  95% interval, the risk-coverage curve and its area, cutoff results and
+  Spearman. Tested against scikit-learn.
+- `analysis/calibration.py` writes `results/rq1/rq1.md`, one CSV per table
+  (`key`, `cutoffs`, `thresholds`, `categories`, `groups`), and two figures:
+  `risk_coverage.png` and `error_by_visibility.png`. Most of the time goes on
+  the 1,000 bootstrap draws for each AUROC interval.
+
+To check it worked: `results/rq1/` has 5 CSV files, `rq1.md` and 2 figures,
+and the key table matches the numbers below.
+
+### Findings (main error, both cameras, all usable frames)
+
+- **Visibility is only weakly honest.** Spearman -0.20; AUROC for bad frames
+  (> 10°) 0.656 (95% CI 0.628 to 0.687). Camera 17: 0.668; camera 18: 0.641.
+- **Common cutoffs let most bad frames through.** At 0.7, 80% of frames are
+  kept and only 35.7% of bad frames are removed; mean error falls from 7.14° to
+  5.74°. At 0.9: 68% kept, 49.7% of bad frames removed.
+- **Visibility mostly separates the extremes.** Error rises sharply below
+  about 0.2, but between 0.2 and 0.95 the median and 90th-percentile error
+  barely change (`error_by_visibility.png`).
+- Sorting by visibility gives a risk-coverage area of 5.32°, against 7.14° for
+  no sorting and 2.20° for a perfect sort.
+- Weakest for hips (AUROC 0.53 to 0.54), right knee (0.55) and squats (0.57);
+  strongest for arm abduction and push-ups (0.71 to 0.72).
+- **Robust to the analysis choices:** per-video bias (sensitivity): AUROC 0.675;
+  raw error: 0.683. Without wrong-person frames: unchanged (0.656). Without
+  multi-person reps: 0.640. Dim and normal lighting: 0.662 and 0.653.
+- The 1,168 wrong-person rows (159 frames, all camera 18) have a median
+  visibility of 0.973 and a median error of 3.3°, the same as good frames:
+  more evidence that they are not real wrong-person frames.
 
 ## Limitations
 
