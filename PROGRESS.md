@@ -13,7 +13,7 @@ The plan and the decisions made so far are in [CLAUDE.md](CLAUDE.md).
 | 6. RQ3, does filtering help? | Done (DTW negative result, random forest main result) |
 | 7. Integrate into the app | Done |
 | 7b. TrustPose redesign (minimal app) | Done, screenshots wait for Supabase keys |
-| 8. Paper outputs | Not started |
+| 8. Paper outputs | Figures and tables done; report.md to write |
 
 **Research is frozen (2026-12-12).** The research analyses in `research/` are
 final: no further analyses. Remaining work is Phase 8 (paper write-up from the
@@ -743,6 +743,25 @@ cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
   uses the same choice. In a dim-light rerun, Unclear reps fell from 9 of 14 to
   2 of 14 on the same stored reps. App changes are frozen from here unless a bug
   turns up in the user's own webcam test.
+
+## Phase 8: paper figures and tables
+
+Run from `research/`: `.venv/Scripts/python -m analysis.paper` (about a minute).
+It reads only existing results (`results/rq1` to `rq4`) plus the cached frame
+table for the risk-coverage curve, and writes `results/paper/`:
+
+- Figures (PNG at 300 dpi and SVG): `rq1_risk_coverage` (visibility vs random
+  vs oracle, per camera) and `architecture` (the app as built).
+- Tables (Markdown and CSV): `rq1_visibility_cutoffs`, `rq2_detector_comparison`,
+  `rq2_equal_data_loss`, `rq2_joint_ablation`, `rq2_within_joint_auroc`,
+  `rq4_coco_lying_vs_upright`, `rq4_pushups_vs_upright`, `rq3_rf_feedback`,
+  `rq3_dtw_feedback_negative`, `rq3_rom_error`, `rq3_trust_signal`,
+  `rq3_trust_signal_quartiles`, plus `rq1_risk_coverage_curve.csv`.
+- `results_summary.md`: every headline number with its source file and script.
+
+Check: the AURC values in the figure titles match `results/rq1/key.csv`
+(visibility 5.32°, random 7.14°, oracle 2.20° for both cameras), and the curve
+CSV's mean per camera gives the same values.
 
 ## Exceptions to the original team's rules
 
