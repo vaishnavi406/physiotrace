@@ -4,9 +4,10 @@
 // Trusted reps only, and the recent sessions with Unclear reps greyed out.
 import { useState } from "react";
 import { Icon } from "@/features/ui/icons";
+import { NoteEditor } from "./session-note";
 import { SidesLine } from "./sides-line";
 import { isTrusted } from "./summary";
-import type { Rep } from "./types";
+import type { Rep, SessionNote } from "./types";
 
 type Name = (rep: Rep) => string;
 
@@ -173,7 +174,20 @@ export function RomProgress({ reps, name }: { reps: Rep[]; name: Name }) {
 }
 
 // Recent sessions, newest first. Unclear reps are greyed and kept out of the chart.
-export function SessionDetail({ reps, name, limit = 5 }: { reps: Rep[]; name: Name; limit?: number }) {
+// With notes and onSaveNote, the clinician can add or edit feedback on each session.
+export function SessionDetail({
+  reps,
+  name,
+  limit = 5,
+  notes,
+  onSaveNote,
+}: {
+  reps: Rep[];
+  name: Name;
+  limit?: number;
+  notes?: SessionNote[];
+  onSaveNote?: (sessionId: string, text: string) => Promise<boolean>;
+}) {
   const sessions = sessionsOf(reps).reverse().slice(0, limit);
   if (!sessions.length) return null;
   return (
@@ -181,6 +195,7 @@ export function SessionDetail({ reps, name, limit = 5 }: { reps: Rep[]; name: Na
       <h2>Recent sessions</h2>
       {sessions.map((s) => {
         const trusted = s.reps.filter(isTrusted).length;
+        const note = notes?.find((n) => n.id === s.id);
         return (
           <div className="session-row" key={s.id}>
             <div className="session-row-head">
@@ -207,6 +222,9 @@ export function SessionDetail({ reps, name, limit = 5 }: { reps: Rep[]; name: Na
                   </li>
                 ))}
             </ul>
+            {note && onSaveNote && (
+              <NoteEditor key={note.clinician_note_at ?? "none"} note={note} onSave={(text) => onSaveNote(s.id, text)} />
+            )}
           </div>
         );
       })}

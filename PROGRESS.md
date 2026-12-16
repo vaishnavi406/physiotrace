@@ -743,6 +743,11 @@ cd research && .venv/Scripts/python -m pytest    # 106 tests (unchanged)
   uses the same choice. In a dim-light rerun, Unclear reps fell from 9 of 14 to
   2 of 14 on the same stored reps. App changes are frozen from here unless a bug
   turns up in the user's own webcam test.
+- **Clinician notes and report (2026-12-16, on request):** one optional note per
+  session (assigned clinician writes, patient reads on Home and Summary), a
+  print-friendly report with a date range and a per-rep CSV. Migration
+  `20261216010000_session_notes.sql`; RLS checked in `backend/tests/test_session_notes.py`.
+  See `docs/decisions.md`.
 
 ## Phase 8: paper figures and tables
 

@@ -301,3 +301,47 @@ def test_editing_someone_elses_exercise_is_not_found() -> None:
 def test_points_reject_bad_numbers() -> None:
     with pytest.raises(ValidationError):
         Point(x=float("nan"), y=0)
+
+
+# ---------- clinician notes and report ----------
+
+def test_only_clinicians_save_notes_and_others_get_not_found() -> None:
+    assert FakeDb("patient").client().put(f"/physio/sessions/{uuid4()}/note", json={"note": "Hi"}).status_code == 403
+    # Row-level security updates nothing for a session that is not the clinician's patient's.
+    assert FakeDb("clinician").client().put(f"/physio/sessions/{uuid4()}/note", json={"note": "Hi"}).status_code == 404
+    db = FakeDb("clinician", {"exercise_sessions?": lambda body: [{"id": "s1", "clinician_note": body["clinician_note"]}]})
+    client = db.client()
+    assert client.put(f"/physio/sessions/{uuid4()}/note", json={"note": "  Keep your back straight. "}).json() \
+        == {"id": "s1", "clinician_note": "Keep your back straight."}
+    assert db.calls[-1][0] == "PATCH" and db.calls[-1][3] is False  # the user's token, so RLS applies
+    assert client.put(f"/physio/sessions/{uuid4()}/note", json={"note": ""}).json()["clinician_note"] is None
+    assert client.put(f"/physio/sessions/{uuid4()}/note", json={"note": "x" * 501}).status_code == 422
+
+
+def test_patient_home_and_summary_carry_the_note_and_instruction() -> None:
+    note = {"id": "s1", "exercise": "squat", "clinician_note": "Good depth", "clinician_note_at": NOW}
+    db = FakeDb("patient", {"exercise_sessions?": [note]})
+    assert db.client().get("/physio/today?day=2026-12-12").json()["latest_note"] == note
+    assert "clinician_note=not.is.null" in db.paths("exercise_sessions?")[0]
+    db = FakeDb("patient", {"exercise_sessions?": [{"id": "s1", "exercise": "squat"}]})
+    db.client().get(f"/physio/sessions/{uuid4()}")
+    assert "prescription:exercise_prescriptions(min_rom,instructions)" in db.paths("exercise_sessions?")[0]
+
+
+def test_report_covers_the_range_for_own_patients_only() -> None:
+    url = f"/physio/patients/{uuid4()}/report?start=2026-11-17&end=2026-12-16"
+    assert FakeDb("clinician").client().get(url).status_code == 404
+    assert FakeDb("patient").client().get(url).status_code == 403
+    db = FakeDb("clinician", {
+        "care_assignments?": [{"patient": {"id": "p1", "display_name": "Sam", "email": "s@x.co", "role": "patient"}}],
+        "exercise_reps?": [{"id": "r1", "session_id": "s1", "rom": 50.0, "trusted": True}],
+        "exercise_sessions?": [{"id": "s1", "clinician_note": "Good"}, {"id": "s9", "clinician_note": None}],
+    })
+    data = db.client().get(url).json()
+    assert data["start"] == "2026-11-17" and data["end"] == "2026-12-16"
+    assert [s["id"] for s in data["sessions"]] == ["s1"]  # only sessions with reps in the range
+    reps_query = db.paths("exercise_reps?")[0]
+    assert "exercise_day=gte.2026-11-17" in reps_query and "exercise_day=lte.2026-12-16" in reps_query
+    assert "frames" not in reps_query
+    bad = f"/physio/patients/{uuid4()}/report?start=2026-12-16&end=2026-11-17"
+    assert db.client().get(bad).status_code == 422

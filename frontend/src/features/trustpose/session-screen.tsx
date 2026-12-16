@@ -32,7 +32,7 @@ const ERROR_PAUSE_MS = 3000;
 export const UNCLEAR_HINT = UNCLEAR_REASON;
 
 type SessionInfo = {
-  session: { id: string; ended_at: string | null; exercise: Exercise; prescription: { min_rom: number | null } | null };
+  session: { id: string; ended_at: string | null; exercise: Exercise; prescription: { min_rom: number | null; instructions: string } | null };
 };
 
 export function cameraErrorMessage(error: unknown): string {
@@ -53,12 +53,14 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
   const router = useRouter();
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [minRom, setMinRom] = useState<number | null>(null);
+  const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
     api<SessionInfo>("/sessions/" + sessionId).then(
       ({ session }) => {
         if (session.ended_at) return router.replace("/patient/summary/" + sessionId);
         setMinRom(minRomFor(session.exercise, session.prescription?.min_rom));
+        setInstructions(session.prescription?.instructions ?? "");
         setExercise(session.exercise);
       },
       (e) => setError(e instanceof Error ? e.message : "This session could not be loaded."),
@@ -66,10 +68,22 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
   }, [api, router, sessionId]);
   if (error) return <p className="alert" role="alert">{error}</p>;
   if (!exercise) return <p className="muted" role="status">Loading your session…</p>;
-  return <Tracker sessionId={sessionId} exercise={exercise} minRom={minRom ?? minRomFor(exercise)} />;
+  return (
+    <Tracker sessionId={sessionId} exercise={exercise} minRom={minRom ?? minRomFor(exercise)} instructions={instructions} />
+  );
 }
 
-function Tracker({ sessionId, exercise, minRom }: { sessionId: string; exercise: Exercise; minRom: number }) {
+function Tracker({
+  sessionId,
+  exercise,
+  minRom,
+  instructions,
+}: {
+  sessionId: string;
+  exercise: Exercise;
+  minRom: number;
+  instructions: string;
+}) {
   const api = useApi();
   const router = useRouter();
   const spec = SPECS[exercise];
@@ -312,6 +326,11 @@ function Tracker({ sessionId, exercise, minRom }: { sessionId: string; exercise:
         </button>
       </div>
       <p className="muted">{info.instruction}</p>
+      {instructions && (
+        <p className="clinician-instruction">
+          <strong>From your clinician:</strong> {instructions}
+        </p>
+      )}
       <div className="session">
         <div className="stage">
           <video ref={video} playsInline muted aria-label="Your camera" />

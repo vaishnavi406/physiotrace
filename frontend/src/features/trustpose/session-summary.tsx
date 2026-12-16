@@ -5,11 +5,12 @@ import { useEffect, useState } from "react";
 import { EXERCISES, type Exercise } from "@/features/physio/engine";
 import { useApi } from "./api";
 import { summarize, UNCLEAR_REASON } from "./summary";
+import { NoteView } from "./session-note";
 import { SidesLine } from "./sides-line";
 import { TrustBadge } from "./trust-badge";
-import type { Rep } from "./types";
+import type { Rep, SessionNote } from "./types";
 
-type Data = { session: { exercise: Exercise }; reps: Rep[] };
+type Data = { session: SessionNote & { exercise: Exercise }; reps: Rep[] };
 
 // Summary after Finish: reps done, ROM per rep (the side that moved most, plus
 // both sides), and how many were Unclear.
@@ -30,6 +31,7 @@ export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
     <>
       <h1>Session summary</h1>
       <p className="muted">{EXERCISES[data.session.exercise].name}</p>
+      <NoteView note={data.session} />
       <div className="metrics">
         <div className="metric">
           <span className="metric-label">Reps done</span>

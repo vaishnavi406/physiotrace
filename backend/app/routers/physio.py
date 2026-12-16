@@ -25,6 +25,9 @@ JOINT_NAMES = Literal["left_elbow", "left_shoulder", "left_hip", "left_knee",
 Exercise = Literal["squat", "shoulder_abduction"]
 # How many days of reps the clinician's progress chart shows.
 PROGRESS_DAYS = 90
+# The longest date range a report covers.
+REPORT_DAYS = 366
+NOTE_FIELDS = "id,exercise,started_at,clinician_note,clinician_note_at"
 
 
 class Care:
@@ -108,6 +111,10 @@ class RepInput(BaseModel):
     trust: RepTrust
 
 
+class NoteInput(BaseModel):
+    note: str = Field(max_length=500)  # empty clears the note
+
+
 class PatientInput(BaseModel):
     email: str = Field(min_length=3, max_length=254, pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -154,8 +161,11 @@ async def today(ctx: Context, day: date | None = None) -> dict:
                                  f"&select={REP_FIELDS}&order=created_at.asc&limit=1000")
     links = await ctx.call("GET", f"/rest/v1/care_assignments?patient_id=eq.{uid}"
                                   "&select=clinician:care_profiles!care_assignments_clinician_id_fkey(id,display_name)")
+    notes = await ctx.call("GET", f"/rest/v1/exercise_sessions?patient_id=eq.{uid}&clinician_note=not.is.null"
+                                  f"&select={NOTE_FIELDS}&order=clinician_note_at.desc&limit=1")
     return {"profile": profile, "prescriptions": plans, "reps": reps,
-            "clinicians": [link["clinician"] for link in links if link.get("clinician")]}
+            "clinicians": [link["clinician"] for link in links if link.get("clinician")],
+            "latest_note": notes[0] if notes else None}
 
 
 @router.delete("/clinicians/{clinician_id}", status_code=204)
@@ -182,7 +192,7 @@ async def session_summary(session_id: UUID, ctx: Context) -> dict:
     """Summary: the session, its exercise and its reps (without keypoints)."""
     await ctx.profile()
     rows = await ctx.call("GET", f"/rest/v1/exercise_sessions?id=eq.{session_id}"
-                                 "&select=*,prescription:exercise_prescriptions(min_rom)")
+                                 "&select=*,prescription:exercise_prescriptions(min_rom,instructions)")
     if not rows:
         raise HTTPException(404, "Session not found.")
     reps = await ctx.call("GET", f"/rest/v1/exercise_reps?session_id=eq.{session_id}"
@@ -242,20 +252,58 @@ async def add_patient(data: PatientInput, ctx: Context) -> dict:
     return {key: patient[key] for key in ("id", "display_name", "email", "role")}
 
 
-@router.get("/patients/{patient_id}")
-async def patient_detail(patient_id: UUID, ctx: Context) -> dict:
-    """Patient detail: profile, exercises, and the last 90 days of reps. Own patients only."""
+async def my_patient(ctx: Care, patient_id: UUID) -> dict:
     await ctx.profile("clinician")
     rows = await ctx.call("GET", f"/rest/v1/care_assignments?clinician_id=eq.{ctx.user['id']}&patient_id=eq.{patient_id}"
                                  f"&select=patient:care_profiles!care_assignments_patient_id_fkey({PROFILE_FIELDS})")
     if not rows or not rows[0].get("patient"):
         raise HTTPException(404, "This patient is not linked to you.")
-    since = datetime.now(timezone.utc).date() - timedelta(days=PROGRESS_DAYS)
+    return rows[0]["patient"]
+
+
+async def care_record(ctx: Care, patient_id: UUID, start: date, end: date | None = None) -> dict:
+    """Exercises, reps (no keypoints) and session notes for one patient between two days.
+    Sessions are matched to reps by id; a day either side covers time zones."""
+    reps_query = f"exercise_day=gte.{start}" + (f"&exercise_day=lte.{end}" if end else "")
+    sessions_query = f"started_at=gte.{start - timedelta(days=1)}" + (
+        f"&started_at=lt.{end + timedelta(days=2)}" if end else "")
     plans = await ctx.call("GET", f"/rest/v1/exercise_prescriptions?patient_id=eq.{patient_id}"
                                   "&select=*&order=created_at.asc")
-    reps = await ctx.call("GET", f"/rest/v1/exercise_reps?patient_id=eq.{patient_id}&exercise_day=gte.{since}"
-                                 f"&select={REP_FIELDS}&order=created_at.desc&limit=2000")
-    return {"patient": rows[0]["patient"], "prescriptions": plans, "reps": reps}
+    reps = await ctx.call("GET", f"/rest/v1/exercise_reps?patient_id=eq.{patient_id}&{reps_query}"
+                                 f"&select={REP_FIELDS}&order=created_at.desc&limit=5000")
+    sessions = await ctx.call("GET", f"/rest/v1/exercise_sessions?patient_id=eq.{patient_id}&{sessions_query}"
+                                     f"&select={NOTE_FIELDS}&order=started_at.asc")
+    used = {rep.get("session_id") for rep in reps}
+    return {"prescriptions": plans, "reps": reps, "sessions": [s for s in sessions if s.get("id") in used]}
+
+
+@router.get("/patients/{patient_id}")
+async def patient_detail(patient_id: UUID, ctx: Context) -> dict:
+    """Patient detail: profile, exercises, the last 90 days of reps and session notes. Own patients only."""
+    patient = await my_patient(ctx, patient_id)
+    since = datetime.now(timezone.utc).date() - timedelta(days=PROGRESS_DAYS)
+    return {"patient": patient} | await care_record(ctx, patient_id, since)
+
+
+@router.get("/patients/{patient_id}/report")
+async def patient_report(patient_id: UUID, start: date, end: date, ctx: Context) -> dict:
+    """Report data for a date range (patient-local days). No keypoints, no video."""
+    if end < start or (end - start).days > REPORT_DAYS:
+        raise HTTPException(422, "Choose an end date on or after the start date, at most a year later.")
+    patient = await my_patient(ctx, patient_id)
+    return {"patient": patient, "start": str(start), "end": str(end)} | await care_record(ctx, patient_id, start, end)
+
+
+@router.put("/sessions/{session_id}/note")
+async def save_note(session_id: UUID, data: NoteInput, ctx: Context) -> object:
+    """The assigned clinician's feedback on one session. Row-level security allows
+    only a clinician linked to the session's patient; anyone else updates nothing."""
+    await ctx.profile("clinician")
+    rows = await ctx.call("PATCH", f"/rest/v1/exercise_sessions?id=eq.{session_id}&select={NOTE_FIELDS}",
+                          {"clinician_note": data.note.strip() or None})
+    if not rows:
+        raise HTTPException(404, "Session not found.")
+    return rows[0]
 
 
 @router.post("/prescriptions", status_code=201)

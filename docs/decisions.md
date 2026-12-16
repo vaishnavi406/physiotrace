@@ -203,3 +203,21 @@ Why: with "side that moved most", a lost or poorly lit limb's false range became
 
 The one-sided REHAB24-6 rep (PM_029 rep 7) is reported from the Trusted right knee, about 35°, not from the almost straight left knee.
 
+
+## 2026-12-16: Clinician session notes and the progress report
+
+**Notes.** Each session has one optional `clinician_note` (at most 500 characters) and `clinician_note_at` (migration `20261216010000_session_notes.sql`).
+- Write: only a clinician assigned to the session's patient. An update policy uses `is_my_patient`, and `authenticated` gets an update grant on the note column only. Patients and other clinicians update nothing; the API answers 404.
+- `clinician_note_at` is set by a trigger, so it cannot be backdated. An empty note clears both columns.
+- Read: unchanged `session_read` (the patient and their assigned clinicians).
+- The patient sees the latest note on Home and each session's note on its Summary, with "Feedback is advice from your clinician, not a diagnosis."
+- Why one note per session: feedback is about a whole session, and a single column needs no new table, thread model or notification.
+
+**Report.** "Report" on the patient detail page opens `/clinician/patients/[id]/report?start=&end=` (default last 30 days), printed to PDF with the browser.
+- It lists the plan, sessions, reps, Trusted and Unclear counts, ROM per exercise (mean, min, max, both sides) and the session list with notes.
+- ROM figures use Trusted reps only. Left and right use only sides that were themselves Trusted, so a lost limb does not enter the figures.
+- A CSV (one row per rep: date, time, exercise, rom_deg, left_deg, right_deg, trusted, trusted_ratio) is built in the browser from the same rep summaries.
+- No new libraries; no keypoints or video are requested. `report.ts` holds the logic and `report.test.ts` checks the totals and CSV columns.
+- The report shows ROM as stored. Reps saved before the 2026-12-13 headline-side change keep the old headline side, so a side's maximum can exceed the headline maximum for those reps.
+
+**Instruction.** The clinician's instruction text was already stored and shown on Home. It now also shows on the Session screen, labelled "From your clinician".

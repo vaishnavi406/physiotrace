@@ -9,9 +9,16 @@ import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
 import { ExerciseForm, type ExerciseFields } from "./exercise-form";
 import { RomProgress, SessionDetail } from "./rom-progress";
-import type { Prescription, Profile, Rep } from "./types";
+import type { Prescription, Profile, Rep, SessionNote } from "./types";
 
-type Detail = { patient: Profile; prescriptions: Prescription[]; reps: Rep[] };
+type Detail = { patient: Profile; prescriptions: Prescription[]; reps: Rep[]; sessions: SessionNote[] };
+
+// The day n days before the given YYYY-MM-DD day.
+const daysBefore = (day: string, n: number) => {
+  const d = new Date(day + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
+};
 
 // Clinician view of one patient: ROM progress (Trusted reps only), recent
 // sessions with their data trust, and the exercises assigned to them.
@@ -20,6 +27,7 @@ export function PatientDetail({ patientId }: { patientId: string }) {
   const [data, setData] = useState<Detail | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
   const [message, setMessage] = useState<{ kind: "alert" | "notice"; text: string } | null>(null);
+  const [range, setRange] = useState(() => ({ start: daysBefore(localDay(), 29), end: localDay() }));
 
   const load = useCallback(async () => {
     try {
@@ -44,6 +52,8 @@ export function PatientDetail({ patientId }: { patientId: string }) {
     }
   }
 
+  const saveNote = (sessionId: string, text: string) =>
+    save(() => api("/sessions/" + sessionId + "/note", "PUT", { note: text }), text.trim() ? "Note saved." : "Note removed.");
   const assign = (fields: ExerciseFields) =>
     save(() => api("/prescriptions", "POST", { ...fields, patient_id: patientId }), "Exercise assigned.");
   const edit = (plan: Prescription) => (fields: ExerciseFields) =>
@@ -79,7 +89,31 @@ export function PatientDetail({ patientId }: { patientId: string }) {
       <section className="card" aria-labelledby="progress-heading">
         <h2 id="progress-heading">Range of motion</h2>
         <RomProgress reps={data.reps} name={name} />
-        <SessionDetail reps={data.reps} name={name} />
+        <SessionDetail reps={data.reps} name={name} notes={data.sessions} onSaveNote={saveNote} />
+      </section>
+
+      <section className="card" aria-labelledby="report-heading">
+        <h2 id="report-heading">Report</h2>
+        <form
+          className="report-range"
+          onSubmit={(e) => {
+            e.preventDefault();
+            window.open(`/clinician/patients/${patientId}/report?start=${range.start}&end=${range.end}`, "_blank", "noopener");
+          }}
+        >
+          <div className="field">
+            <label htmlFor="report-start">From</label>
+            <input id="report-start" type="date" required value={range.start} max={range.end}
+              onChange={(e) => setRange((r) => ({ ...r, start: e.target.value }))} />
+          </div>
+          <div className="field">
+            <label htmlFor="report-end">To</label>
+            <input id="report-end" type="date" required value={range.end} min={range.start}
+              onChange={(e) => setRange((r) => ({ ...r, end: e.target.value }))} />
+          </div>
+          <button className="button-primary" type="submit">Report</button>
+        </form>
+        <p className="muted">Opens a printable page (use your browser&apos;s Print to save a PDF) with a CSV download.</p>
       </section>
 
       <section className="card" aria-labelledby="exercises-heading">

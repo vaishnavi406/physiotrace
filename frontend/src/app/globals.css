@@ -624,3 +624,89 @@ select:disabled {
   font-size: 14px;
   margin: 0;
 }
+
+/* Clinician instruction and feedback (patient side) */
+.clinician-instruction {
+  display: block;
+  margin: var(--s1) 0 0;
+}
+.clinician-note {
+  border-left: 4px solid var(--accent);
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+  padding: var(--s3);
+  margin: var(--s3) 0;
+}
+.clinician-note p {
+  margin: var(--s2) 0;
+  white-space: pre-wrap;
+}
+
+/* Clinician note editor on each session */
+.note-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.note-text {
+  margin: 0;
+  flex: 1 1 16rem;
+  white-space: pre-wrap;
+}
+.note-form {
+  display: grid;
+  gap: var(--s2);
+  margin-top: var(--s2);
+}
+.note-form textarea {
+  width: 100%;
+  font: inherit;
+  padding: var(--s2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+/* Report */
+.report-range {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--s3);
+}
+.report-actions {
+  display: flex;
+  gap: var(--s2);
+  margin-bottom: var(--s3);
+}
+.report-note {
+  font-weight: 600;
+}
+.report-plan {
+  padding-left: var(--s4);
+}
+.report .table {
+  margin-bottom: var(--s3);
+}
+
+@media print {
+  .topbar,
+  .no-print {
+    display: none !important;
+  }
+  body {
+    background: #fff;
+    color: #000;
+    font-size: 11pt;
+  }
+  .report h2 {
+    break-after: avoid;
+  }
+  .report tr {
+    break-inside: avoid;
+  }
+}
+.list-row .clinician-instruction strong {
+  display: inline;
+}

@@ -5,12 +5,14 @@ import { useCallback, useEffect, useState } from "react";
 import { EXERCISES } from "@/features/physio/engine";
 import { localDay } from "@/features/physio/day";
 import { useApi } from "./api";
-import type { Prescription, Rep } from "./types";
+import { NoteView } from "./session-note";
+import type { Prescription, Rep, SessionNote } from "./types";
 
 type Today = {
   prescriptions: Prescription[];
   reps: Rep[];
   clinicians: { id: string; display_name: string }[];
+  latest_note: SessionNote | null;
 };
 
 // Patient Home: today's exercises with a Start button, and who can see the measurements.
@@ -77,8 +79,12 @@ export function PatientHome() {
                         <strong>{EXERCISES[plan.exercise].name}</strong>
                         <span className="muted">
                           {done} of {plan.daily_target} reps today
-                          {plan.instructions && <> · {plan.instructions}</>}
                         </span>
+                        {plan.instructions && (
+                          <span className="clinician-instruction">
+                            <strong>From your clinician:</strong> {plan.instructions}
+                          </span>
+                        )}
                       </div>
                       <button
                         className="button-primary"
@@ -94,6 +100,14 @@ export function PatientHome() {
               </ul>
             )}
           </section>
+          {data.latest_note && (
+            <section className="section">
+              <NoteView
+                note={data.latest_note}
+                title={`Latest feedback from your clinician (${EXERCISES[data.latest_note.exercise].name})`}
+              />
+            </section>
+          )}
           <section className="section" aria-labelledby="clinician-heading">
             <h2 id="clinician-heading">Shared with</h2>
             {data.clinicians.length === 0 ? (

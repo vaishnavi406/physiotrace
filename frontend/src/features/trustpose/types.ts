@@ -28,3 +28,11 @@ export type Rep = {
   trusted_share: number | null;
   joint_trust: Partial<Record<JointName, JointTrust>> | null; // every joint's ROM and trust flag
 };
+// A session with the assigned clinician's optional feedback note.
+export type SessionNote = {
+  id: string;
+  exercise: Exercise;
+  started_at: string;
+  clinician_note: string | null;
+  clinician_note_at: string | null;
+};
