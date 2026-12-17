@@ -113,7 +113,12 @@ export function ExerciseForm({
           value={fields.instructions}
           maxLength={2000}
           onChange={(e) => set("instructions", e.target.value)}
+          aria-describedby={`notes-hint-${id}`}
         />
+        <small id={`notes-hint-${id}`}>
+          To show a demo, paste a link to a video (for example https://www.pexels.com/video/...). The patient sees
+          &ldquo;Watch the demo video&rdquo;.
+        </small>
       </div>
       <div className="form-actions field-wide">
         <button className="button-primary" type="submit" disabled={busy}>

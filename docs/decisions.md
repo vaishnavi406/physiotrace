@@ -239,3 +239,5 @@ The one-sided REHAB24-6 rep (PM_029 rep 7) is reported from the Trusted right kn
 **Storage.** Migration `20261217010000_recorded_video.sql` adds `exercise_reps.rom_raw` and `exercise_reps.source` ('live' or 'video'). `record_care_rep` is unchanged; for video reps the API sets the two columns with the service key right after it. Patients see "raw n°, from a recorded video" on the Summary; clinicians see "(raw n°)" on the rep chip.
 
 **Limits.** Reading is slow, about 5 frames a second on this laptop, so a 1-minute video takes about 3 minutes. The correction changes ROM by a few degrees per rep, both up and down; it was tested on healthy REHAB24-6 subjects only.
+
+**Demo video (2026-12-17).** A clinician shows a demo by pasting a video link into the instructions. The patient's Home, Session and recorded-video screens show any http or https link there as "Watch the demo video (host)", opening in a new tab (`links.ts`, `instruction-text.tsx`). No upload, no new column, no storage: the user chose this over a private Supabase bucket to keep the demo simple.

@@ -24,6 +24,7 @@ import { countingRom, countsAsRep, minRomFor } from "@/features/physio/rep-rules
 import { repTrust, type RepTrust } from "@/features/physio/trust";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
+import { InstructionText } from "./instruction-text";
 import { RecordedSession } from "./recorded-session";
 import { UNCLEAR_REASON } from "./summary";
 import { TrustBadge } from "./trust-badge";
@@ -339,7 +340,7 @@ function Tracker({
       <p className="muted">{info.instruction}</p>
       {instructions && (
         <p className="clinician-instruction">
-          <strong>From your clinician:</strong> {instructions}
+          <strong>From your clinician:</strong> <InstructionText text={instructions} />
         </p>
       )}
       <div className="session">

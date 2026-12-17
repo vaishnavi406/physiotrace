@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { EXERCISES, type Exercise } from "@/features/physio/engine";
 import type { RecordedRep } from "@/features/physio/recorded";
 import { useApi } from "./api";
+import { InstructionText } from "./instruction-text";
 import { TrustBadge } from "./trust-badge";
 
 const clock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, "0")}`;
@@ -98,7 +99,7 @@ export function RecordedSession({
       <p className="muted">{info.instruction}</p>
       {instructions && (
         <p className="clinician-instruction">
-          <strong>From your clinician:</strong> {instructions}
+          <strong>From your clinician:</strong> <InstructionText text={instructions} />
         </p>
       )}
       <section className="card">

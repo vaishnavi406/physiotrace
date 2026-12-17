@@ -7,6 +7,7 @@ import { localDay } from "@/features/physio/day";
 import { minRomFor } from "@/features/physio/rep-rules";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
+import { InstructionText } from "./instruction-text";
 import { ExerciseForm, type ExerciseFields } from "./exercise-form";
 import { RomProgress, SessionDetail } from "./rom-progress";
 import type { Prescription, Profile, Rep, SessionNote } from "./types";
@@ -134,7 +135,7 @@ export function PatientDetail({ patientId }: { patientId: string }) {
                         {plan.daily_target} reps a day · counts from {minRomFor(plan.exercise, plan.min_rom)}° ·{" "}
                         {plan.starts_on} to {plan.ends_on}
                         {plan.ends_on < today && " · ended"}
-                        {plan.instructions && <> · {plan.instructions}</>}
+                        {plan.instructions && <> · <InstructionText text={plan.instructions} /></>}
                       </span>
                     </span>
                     <button

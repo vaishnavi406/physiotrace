@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { EXERCISES } from "@/features/physio/engine";
 import { localDay } from "@/features/physio/day";
 import { useApi } from "./api";
+import { InstructionText } from "./instruction-text";
 import { NoteView } from "./session-note";
 import type { Prescription, Rep, SessionNote } from "./types";
 
@@ -82,7 +83,7 @@ export function PatientHome() {
                         </span>
                         {plan.instructions && (
                           <span className="clinician-instruction">
-                            <strong>From your clinician:</strong> {plan.instructions}
+                            <strong>From your clinician:</strong> <InstructionText text={plan.instructions} />
                           </span>
                         )}
                       </div>
