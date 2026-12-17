@@ -76,7 +76,13 @@ export function RecordedSession({
         await api("/sessions/" + sessionId + "/reps", "POST", {
           client_rep_id: crypto.randomUUID(),
           frames: rep.frames,
-          trust: rep.trust,
+          // The same fields as a live rep; the raw range is shown above but not stored.
+          trust: {
+            rom: rep.trust.rom,
+            trusted: rep.trust.trusted,
+            trusted_share: rep.trust.trusted_share,
+            joint_trust: rep.trust.joint_trust,
+          },
         });
       }
       await api("/sessions/" + sessionId + "/finish", "POST");

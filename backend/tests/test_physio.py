@@ -171,42 +171,6 @@ def test_rep_stores_keypoints_and_trust_only() -> None:
     assert "frames" not in response.json() and "joint_trust" not in response.json()
 
 
-def test_recorded_video_rep_stores_raw_range_and_source() -> None:
-    db = FakeDb("patient", {
-        "exercise_sessions?": session_row(),
-        "exercise_reps?": [],
-        "rpc/record_care_rep": lambda body: {"id": "new", "frames": body["p_frames"], **body["p_trust"]},
-    })
-    trust = {**TRUST, "rom_raw": 95.0, "source": "video"}
-    response = db.client().post(f"/physio/sessions/{uuid4()}/reps",
-                                json={"client_rep_id": str(uuid4()), "frames": SQUAT, "trust": trust})
-    assert response.status_code == 201
-    rpc = next(call for call in db.calls if call[1].endswith("rpc/record_care_rep"))
-    assert rpc[2]["p_trust"] == TRUST  # record_care_rep gets exactly what it got before
-    method, path, body, service = db.calls[-1]
-    assert (method, path, body, service) == ("PATCH", "/rest/v1/exercise_reps?id=eq.new",
-                                             {"rom_raw": 95.0, "source": "video"}, True)
-    assert response.json()["source"] == "video" and response.json()["rom_raw"] == 95.0
-
-
-def test_live_rep_does_not_write_twice() -> None:
-    db = FakeDb("patient", {
-        "exercise_sessions?": session_row(),
-        "exercise_reps?": [],
-        "rpc/record_care_rep": lambda body: {"id": "new", **body["p_trust"]},
-    })
-    db.client().post(f"/physio/sessions/{uuid4()}/reps", json={"client_rep_id": str(uuid4()), "frames": SQUAT, "trust": TRUST})
-    assert not [call for call in db.calls if call[0] == "PATCH"]
-
-
-@pytest.mark.parametrize("bad", [{**TRUST, "rom_raw": 200}, {**TRUST, "source": "upload"}])
-def test_bad_recorded_fields_are_refused(bad: dict) -> None:
-    db = FakeDb("patient", {"exercise_sessions?": session_row(), "exercise_reps?": []})
-    response = db.client().post(f"/physio/sessions/{uuid4()}/reps",
-                                json={"client_rep_id": str(uuid4()), "frames": SQUAT, "trust": bad})
-    assert response.status_code == 422
-
-
 @pytest.mark.parametrize("bad", [
     None,
     {**TRUST, "rom": 200},

@@ -217,7 +217,6 @@ export function SessionDetail({
                     title={isTrusted(rep) ? "Trusted" : "Unclear: tracking was poor, not charted"}
                   >
                     {typeof rep.rom === "number" ? Math.round(rep.rom) + "°" : "no ROM"}
-                    {rep.source === "video" && typeof rep.rom_raw === "number" && ` (raw ${Math.round(rep.rom_raw)}°)`}
                     {!isTrusted(rep) && " · Unclear"}
                     <SidesLine exercise={rep.exercise} joints={rep.joint_trust} />
                   </li>

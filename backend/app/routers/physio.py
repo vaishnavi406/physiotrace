@@ -17,8 +17,7 @@ from app.physio import PoseFrame
 
 router = APIRouter(prefix="/physio", tags=["physio"])
 # Rep summaries never include the keypoints.
-REP_FIELDS = ("id,session_id,prescription_id,patient_id,exercise,exercise_day,created_at,rom,trusted,trusted_share,"
-              "joint_trust,rom_raw,source")
+REP_FIELDS = "id,session_id,prescription_id,patient_id,exercise,exercise_day,created_at,rom,trusted,trusted_share,joint_trust"
 PROFILE_FIELDS = "id,display_name,email,role"
 # The eight joints the TrustPose detector scores (research/mapping.py).
 JOINT_NAMES = Literal["left_elbow", "left_shoulder", "left_hip", "left_knee",
@@ -99,17 +98,11 @@ class JointTrust(BaseModel):
 
 
 class RepTrust(BaseModel):
-    """Range of motion and trust flag, worked out in the browser by the TrustPose detector.
-
-    Reps from a recorded video (source "video") are measured with the corrected 3D angle
-    and the 3D checker; rom_raw is MediaPipe's uncorrected range for the same rep.
-    """
+    """Range of motion and trust flag, worked out in the browser by the TrustPose detector."""
     rom: float = Field(ge=0, le=180)
     trusted: bool
     trusted_share: float = Field(ge=0, le=1)
     joint_trust: dict[JOINT_NAMES, JointTrust] = Field(default_factory=dict)
-    rom_raw: float | None = Field(default=None, ge=0, le=180)
-    source: Literal["live", "video"] = "live"
 
 
 class RepInput(BaseModel):
@@ -235,14 +228,8 @@ async def submit_rep(session_id: UUID, data: RepInput, ctx: Context, response: R
     saved = first(await ctx.call("POST", "/rest/v1/rpc/record_care_rep", {
         "p_patient": ctx.user["id"], "p_session": str(session_id), "p_client_id": str(data.client_rep_id),
         "p_exercise": session["exercise"],
-        "p_frames": [f.model_dump() for f in data.frames],
-        "p_trust": data.trust.model_dump(exclude={"rom_raw", "source"}),
+        "p_frames": [f.model_dump() for f in data.frames], "p_trust": data.trust.model_dump(),
     }, service=True))
-    if data.trust.source == "video":
-        # Stored after the rep, so record_care_rep keeps its signature (migration 20261217010000).
-        extra = {"rom_raw": data.trust.rom_raw, "source": "video"}
-        await ctx.call("PATCH", f"/rest/v1/exercise_reps?id=eq.{saved['id']}", extra, service=True)
-        saved = {**saved, **extra}
     return {key: value for key, value in saved.items() if key not in ("frames", "joint_trust")}
 
 

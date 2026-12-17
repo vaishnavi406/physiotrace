@@ -62,12 +62,7 @@ export function SessionSummaryPage({ sessionId }: { sessionId: string }) {
             {data.reps.map((rep, i) => (
               <tr key={rep.id} className={rep.trusted ? "" : "row-unclear"}>
                 <td>{i + 1}</td>
-                <td>
-                  {summary.roms[i] === null ? "–" : summary.roms[i] + "°"}
-                  {rep.source === "video" && typeof rep.rom_raw === "number" && (
-                    <span className="muted"> (raw {Math.round(rep.rom_raw)}°, from a recorded video)</span>
-                  )}
-                </td>
+                <td>{summary.roms[i] === null ? "–" : summary.roms[i] + "°"}</td>
                 <td>
                   <TrustBadge trusted={rep.trusted === true} />
                 </td>
