@@ -861,3 +861,18 @@ Each cutoff has a 95% confidence interval from a bootstrap over whole reps.
   side-lying rehab exercises (e.g. bridges, straight-leg raises) with a
   reference measurement, to test visibility on real lying-down exercise
   instead of the COCO proxy.
+
+## Recorded videos (2026-12-17)
+
+Patients can analyse a recorded exercise video instead of the live camera (see `docs/decisions.md`, 2026-12-17). Everything runs in the browser; the video is not uploaded.
+
+New files in `frontend/src/features/physio/`: `correction.ts` (Kalman and bone-length depth correction), `checker3d.ts` with `checker3d.json` (the 3D checker), `recorded.ts` (rep cutting, ROM and trust for a whole video). In `frontend/src/features/trustpose/`: `recorded-video.ts` (MediaPipe frame by frame) and `recorded-session.tsx` (the screen). Backend: optional `rom_raw` and `source` on a rep's trust, migration `20261217010000_recorded_video.sql`.
+
+Regenerate the model and test fixture from the outer TrustPose project: `research/.venv/Scripts/python export_browser.py` in `research/`.
+
+Check:
+- `cd frontend && npm test && npm run typecheck`: `checker3d.test.ts` (TypeScript gives Python's features, scores and angles) and `recorded.test.ts` (reps, ROM, minimum ROM, the far-knee case) pass.
+- `cd backend && uv run pytest`: the video rep tests pass and `record_care_rep` receives the same body as before.
+- Apply the migration, then in the app: Session, "Use a recorded video instead", pick a squat video, Analyse, Save. The Summary shows each rep's ROM with "raw n°, from a recorded video".
+
+Manual check, not a results table: on 21 s of REHAB24-6 PM_008 camera 17 (squats, from 3 s to 24 s), the browser found 5 reps, each inside one of the 5 labelled reps, all Trusted.

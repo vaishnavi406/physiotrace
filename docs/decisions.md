@@ -221,3 +221,21 @@ The one-sided REHAB24-6 rep (PM_029 rep 7) is reported from the Trusted right kn
 - The report shows ROM as stored. Reps saved before the 2026-12-13 headline-side change keep the old headline side, so a side's maximum can exceed the headline maximum for those reps.
 
 **Instruction.** The clinician's instruction text was already stored and shown on Home. It now also shows on the Session screen, labelled "From your clinician".
+
+## 2026-12-17: Recorded videos with corrected angles and the 3D checker
+
+**What.** A patient can choose "Use a recorded video instead" on the Session screen. The video is opened from their device and analysed in the browser; it is never uploaded. Only keypoints (10 FPS, at most 180 frames a rep), ROM and trust flags reach the API, as for live reps.
+
+**How a recorded rep is measured.**
+1. MediaPipe (full model, VIDEO mode) reads every frame at 30 FPS, with image landmarks, presence and 3D world landmarks.
+2. Reps are cut with the live rule (`RepSegmenter`, fed at 10 FPS). For a squat it follows one knee for the whole video: the knee whose 2D rule angle moves most (5th to 95th percentile). The live rule follows the knee MediaPipe is surer of in each frame, which in a side view can be the far knee that hardly moves; that found 0 of 5 squats in a REHAB24-6 test clip.
+3. ROM is the range of the corrected 3D angle: Kalman filter plus bone-length depth correction (process noise 0.5, measurement noise 0.01), the best setting from the TrustPose correction study (Phase 5 in the outer project). `rom_raw` keeps MediaPipe's uncorrected 3D range for the same rep.
+4. Every frame is scored by the 3D checker: 200 gradient-boosted trees on 28 features, including presence, world-landmark features and 0.5 s windows. It was trained on 3D angle errors and is a frame-joint Trusted when its score is below 0.478. Joint and rep trust use the same 50% share as live reps.
+
+**Why it overrides decision 8 for this path.** Decision 8 limits the deployable detector to a 10 FPS logistic regression without presence, because the live camera samples at 10 FPS. A recorded video can be read at 30 FPS with presence, and its ROM is a 3D angle, which the 2D detector was not trained for. On held-out subjects the 3D checker reached AUROC 0.791 for bad 3D frames against 0.537 for visibility alone (outer project, `research/results/rq2/rq2.md`). Live reps keep the logistic regression unchanged.
+
+**Parity.** `correction.ts` and `checker3d.ts` are TypeScript copies of the research code. `checker3d.test.ts` checks features, scores and raw and corrected angles against Python on a real REHAB24-6 squat (`checker3d.fixture.json`, written by the outer project's `research/export_browser.py`, 60 frames of MediaPipe output, no video).
+
+**Storage.** Migration `20261217010000_recorded_video.sql` adds `exercise_reps.rom_raw` and `exercise_reps.source` ('live' or 'video'). `record_care_rep` is unchanged; for video reps the API sets the two columns with the service key right after it. Patients see "raw n°, from a recorded video" on the Summary; clinicians see "(raw n°)" on the rep chip.
+
+**Limits.** Reading is slow, about 5 frames a second on this laptop, so a 1-minute video takes about 3 minutes. The correction changes ROM by a few degrees per rep, both up and down; it was tested on healthy REHAB24-6 subjects only.

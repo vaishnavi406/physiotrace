@@ -26,6 +26,11 @@ Built on PhysioTrace (MIT).
   with an optional minimum range a movement must reach to count, and see each
   patient's ROM chart and recent sessions with "Data trust: n of m reps" and
   both sides of every rep ("L 9° · R 35°").
+- **Recorded videos:** instead of the live camera, a patient can choose a video
+  of themselves from their device. It is analysed in the browser at 30 frames a
+  second; ROM is the corrected 3D angle (Kalman filter and bone-length depth
+  correction) with MediaPipe's raw value shown beside it, and each rep is checked
+  by the 3D checker. See `docs/decisions.md` (2026-12-17).
 - **Privacy:** video never leaves the patient's device. MediaPipe runs in the
   browser, and the TrustPose detector scores each rep there too. The API
   receives only keypoints, ROM and trust flags. Patients agree to this at sign-up

@@ -710,3 +710,12 @@ select:disabled {
 .list-row .clinician-instruction strong {
   display: inline;
 }
+
+.recorded-preview {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  margin: 12px 0;
+  border-radius: 8px;
+  background: #000;
+}

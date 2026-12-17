@@ -24,6 +24,7 @@ import { countingRom, countsAsRep, minRomFor } from "@/features/physio/rep-rules
 import { repTrust, type RepTrust } from "@/features/physio/trust";
 import { Icon } from "@/features/ui/icons";
 import { useApi } from "./api";
+import { RecordedSession } from "./recorded-session";
 import { UNCLEAR_REASON } from "./summary";
 import { TrustBadge } from "./trust-badge";
 
@@ -55,6 +56,7 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
   const [minRom, setMinRom] = useState<number | null>(null);
   const [instructions, setInstructions] = useState("");
   const [error, setError] = useState("");
+  const [recorded, setRecorded] = useState(false);
   useEffect(() => {
     api<SessionInfo>("/sessions/" + sessionId).then(
       ({ session }) => {
@@ -68,8 +70,17 @@ export function SessionScreen({ sessionId }: { sessionId: string }) {
   }, [api, router, sessionId]);
   if (error) return <p className="alert" role="alert">{error}</p>;
   if (!exercise) return <p className="muted" role="status">Loading your session…</p>;
+  const props = { sessionId, exercise, minRom: minRom ?? minRomFor(exercise), instructions };
+  if (recorded) return <RecordedSession {...props} onBack={() => setRecorded(false)} />;
   return (
-    <Tracker sessionId={sessionId} exercise={exercise} minRom={minRom ?? minRomFor(exercise)} instructions={instructions} />
+    <>
+      <Tracker {...props} />
+      <p>
+        <button className="button-quiet" onClick={() => setRecorded(true)}>
+          Use a recorded video instead
+        </button>
+      </p>
+    </>
   );
 }
 

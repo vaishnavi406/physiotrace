@@ -27,6 +27,10 @@ export type Rep = {
   trusted: boolean | null;
   trusted_share: number | null;
   joint_trust: Partial<Record<JointName, JointTrust>> | null; // every joint's ROM and trust flag
+  // Recorded-video reps: rom is the corrected 3D range and rom_raw MediaPipe's own.
+  // Optional so data from before migration 20261217010000 still reads.
+  rom_raw?: number | null;
+  source?: "live" | "video";
 };
 // A session with the assigned clinician's optional feedback note.
 export type SessionNote = {
